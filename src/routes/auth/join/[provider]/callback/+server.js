@@ -1,6 +1,7 @@
 import { redirect, error } from '@sveltejs/kit';
 import { PROVIDERS, exchangeCode, fetchIdentity, STATE_COOKIE } from '$lib/oauth.js';
 import { saveEntry, notifyJoin, hasSeenEmail } from '$lib/waitlist.js';
+import { notifySignup } from '$lib/spacebot.js';
 
 /**
  * Finish an OAuth waitlist signup.
@@ -106,5 +107,23 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 	if (repeat) return back('ok');
 
 	await notifyJoin(env.DISCORD_WEBHOOK_URL, entry);
+
+	// Tell SpaceBot too, as the email form does: no name or email, and no campaign
+	// code (the OAuth round trip does not carry the page URL). Never breaks the signup.
+	const hook = (async () => {
+		let total;
+		try {
+			const n = parseInt((await env.WAITLIST?.get('counter:unique_emails')) || '', 10);
+			if (Number.isFinite(n)) total = n;
+		} catch { /* omit */ }
+		await notifySignup(env.WAITLIST, {
+			code: null,
+			country: entry.server?.country ?? null,
+			...(total === undefined ? {} : { total })
+		});
+	})().catch(() => {});
+	if (platform?.context?.waitUntil) platform.context.waitUntil(hook);
+	else await hook;
+
 	return back('ok');
 }
