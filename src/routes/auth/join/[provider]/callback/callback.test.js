@@ -58,6 +58,30 @@ describe('OAuth join callback', () => {
 		expect(kv.store.size).toBe(0);
 	});
 
+	it('sends a signup event to SpaceBot with no email, once', async () => {
+		const f = vi.fn(async () => new Response(null, { status: 200 }));
+		vi.stubGlobal('fetch', f);
+		const kv = memoryKV();
+		kv.store.set(
+			'config:spacebot',
+			JSON.stringify({
+				url: 'https://sb.example/api/hooks/abc',
+				secret: 'sbw_1234',
+				enabled: true,
+				events: { signup: true, test: true }
+			})
+		);
+		const env = { WAITLIST: kv };
+		expect(await join(env)).toBe('/?join=ok&via=github');
+		expect(f).toHaveBeenCalledOnce();
+		const body = JSON.parse(/** @type {any} */ (f.mock.calls[0])[1].body);
+		expect(body).toMatchObject({ event: 'signup', total: 1 });
+		expect(JSON.stringify(body)).not.toMatch(/sam@person/i);
+		// A repeat sends nothing.
+		await join(env);
+		expect(f).toHaveBeenCalledOnce();
+	});
+
 	it('treats a repeat signup as success without writing or posting', async () => {
 		const f = vi.fn(async () => new Response(null, { status: 204 }));
 		vi.stubGlobal('fetch', f);
