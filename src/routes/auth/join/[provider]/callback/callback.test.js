@@ -58,6 +58,22 @@ describe('OAuth join callback', () => {
 		expect(kv.store.size).toBe(0);
 	});
 
+	it('does not take an email the provider has not verified', async () => {
+		const f = vi.fn(async () => new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', f);
+		const oauth = await import('$lib/oauth.js');
+		vi.mocked(oauth.fetchIdentity).mockResolvedValueOnce({
+			id: '2',
+			username: 'mallory',
+			email: 'victim@person.dev',
+			verified: false
+		});
+		const kv = memoryKV();
+		expect(await join({ WAITLIST: kv, DISCORD_WEBHOOK_URL: 'https://hook' })).toBe('/?join=noemail');
+		expect(kv.store.size).toBe(0);
+		expect(f).not.toHaveBeenCalled();
+	});
+
 	it('sends a signup event to SpaceBot with no email, once', async () => {
 		const f = vi.fn(async () => new Response(null, { status: 200 }));
 		vi.stubGlobal('fetch', f);
