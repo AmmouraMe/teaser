@@ -73,8 +73,10 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 
 	// The provider authenticated them but gave us no email — a GitHub account
 	// with nothing verified, or Apple's relay declined. Send them to the email
-	// field rather than failing silently.
-	if (!identity?.email) return back('noemail');
+	// field rather than failing silently. An address the provider itself calls
+	// unverified (Discord, Google) is the same case: anyone can type someone
+	// else's address into an account, and the waitlist takes only verified ones.
+	if (!identity?.email || !identity.verified) return back('noemail');
 
 	/** @type {import('$lib/waitlist.js').WaitlistEntry} */
 	const entry = {
