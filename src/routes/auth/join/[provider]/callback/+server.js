@@ -1,6 +1,6 @@
 import { redirect, error } from '@sveltejs/kit';
 import { PROVIDERS, exchangeCode, fetchIdentity, STATE_COOKIE } from '$lib/oauth.js';
-import { saveEntry, notifyJoin, hasSeenEmail } from '$lib/waitlist.js';
+import { saveEntry, notifyJoin, hasSeenEmail, isFakeEmail } from '$lib/waitlist.js';
 import { notifySignup } from '$lib/spacebot.js';
 
 /**
@@ -77,6 +77,10 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 	// unverified (Discord, Google) is the same case: anyone can type someone
 	// else's address into an account, and the waitlist takes only verified ones.
 	if (!identity?.email || !identity.verified) return back('noemail');
+
+	// A verified address can still be a throwaway or a placeholder. The email form
+	// turns those away; so does this path, back to the email field.
+	if (isFakeEmail(identity.email)) return back('noemail');
 
 	/** @type {import('$lib/waitlist.js').WaitlistEntry} */
 	const entry = {

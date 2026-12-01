@@ -74,6 +74,22 @@ describe('OAuth join callback', () => {
 		expect(f).not.toHaveBeenCalled();
 	});
 
+	it('turns away a fake or disposable address, as the email form does', async () => {
+		const f = vi.fn(async () => new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', f);
+		const oauth = await import('$lib/oauth.js');
+		vi.mocked(oauth.fetchIdentity).mockResolvedValueOnce({
+			id: '3',
+			username: 'tester',
+			email: 'test@person.dev',
+			verified: true
+		});
+		const kv = memoryKV();
+		expect(await join({ WAITLIST: kv, DISCORD_WEBHOOK_URL: 'https://hook' })).toBe('/?join=noemail');
+		expect(kv.store.size).toBe(0);
+		expect(f).not.toHaveBeenCalled();
+	});
+
 	it('sends a signup event to SpaceBot with no email, once', async () => {
 		const f = vi.fn(async () => new Response(null, { status: 200 }));
 		vi.stubGlobal('fetch', f);
