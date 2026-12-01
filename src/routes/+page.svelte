@@ -2043,7 +2043,7 @@
 	const JOIN_MESSAGES = {
 		cancelled: 'No problem — use your email instead.',
 		failed: "That didn't go through. Try again, or use your email.",
-		noemail: "That account didn't share an email. Enter one below."
+		noemail: "That account didn't share a verified email. Enter one below."
 	};
 	let joinMessage = $derived(data.join && data.join !== 'ok' ? (JOIN_MESSAGES[data.join] ?? '') : '');
 
