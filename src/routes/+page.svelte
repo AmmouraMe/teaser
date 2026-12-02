@@ -4,6 +4,7 @@
 	import { replaceState } from '$app/navigation';
 	import { onMount, untrack } from 'svelte';
 	import Seo from '$lib/components/Seo.svelte';
+	import { isFakeEmail } from '$lib/waitlist.js';
 	import {
 		SITE_NAME,
 		SITE_URL,
@@ -2240,20 +2241,10 @@
 	});
 
 	
-	const fakeDomains = [
-		'test.com', 'fake.com', 'example.com', 'mailinator.com', 'throwaway.email',
-		'guerrillamail.com', 'yopmail.com', 'tempmail.com', 'trashmail.com',
-		'disposable.com', 'sharklasers.com', 'guerrillamailblock.com', 'grr.la',
-		'spam4.me', 'noemail.com', 'nomail.com', 'nomail.org', 'aol.com.invalid'
-	];
-
-	
-
+	// Same rule as the server (isFakeEmail), so the page and the action never
+	// disagree. A private copy here once turned away noah@, nora@ and tessa@.
 	let formValid = $derived(
-		email.includes('@') &&
-		/^[^@]+@[^@]+\.[^@]+$/.test(email) &&
-		!fakeDomains.includes((email.split('@')[1] || '').toLowerCase()) &&
-		!/^(test|fake|asdf|nope|no|none|null)\+?/.test((email.split('@')[0] || '').toLowerCase())
+		/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) && !isFakeEmail(email.trim())
 	);
 </script>
 
