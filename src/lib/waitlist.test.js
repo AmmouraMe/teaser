@@ -67,7 +67,10 @@ describe('isFakeEmail', () => {
 		'tessa@icloud.com',
 		'tester.jones@company.io',
 		'nullable@dev.io',
-		'first+tag@sub.domain.co'
+		'first+tag@sub.domain.co',
+		'jan@münchen.de',
+		'a@xn--mnchen-3ya.de',
+		'a@my-host.co.uk'
 	])('accepts a real-looking address: %s', (email) => {
 		expect(isFakeEmail(email)).toBe(false);
 	});
@@ -85,6 +88,14 @@ describe('isFakeEmail', () => {
 		'test+1@gmail.com',
 		'no@gmail.com',
 		'NULL@gmail.com',
+		'a@gmail.',
+		'a@.com',
+		'a@gmail..com',
+		'a@-gmail.com',
+		'a@gmail-.com',
+		'a@gmail.c',
+		'a@1.2.3.4',
+		'a@gm,ail.com',
 		`${'a'.repeat(250)}@x.co`
 	])('rejects %s', (email) => {
 		expect(isFakeEmail(email)).toBe(true);

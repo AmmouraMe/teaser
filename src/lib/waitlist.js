@@ -111,11 +111,29 @@ const FAKE_DOMAINS = [
 ];
 
 /**
+ * Is the part after the last "@" shaped like a real hostname? Every label is
+ * non-empty letters, digits or inner hyphens (Unicode allowed, for IDN), and the
+ * last label is at least two characters and not all digits. This turns away
+ * `a@b.`, `a@.com`, `a@b..com` and `a@1.2.3.4`, which pass a bare "has a dot"
+ * test but can never receive mail.
+ * @param {string} email
+ */
+function hasDeliverableDomain(email) {
+	const domain = email.slice(email.lastIndexOf('@') + 1);
+	const labels = domain.split('.');
+	if (labels.length < 2) return false;
+	if (!labels.every((l) => /^[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?$/u.test(l))) return false;
+	const tld = /** @type {string} */ (labels.at(-1));
+	return tld.length >= 2 && !/^\d+$/.test(tld);
+}
+
+/**
  * Obviously fake or disposable addresses. The OAuth routes never call this —
  * a provider-verified email is real by definition.
  * @param {string} email
  */
 export function isFakeEmail(email) {
+	if (!hasDeliverableDomain(email)) return true;
 	// RFC 5321 caps a forward-path at 254 characters; anything longer is not
 	// deliverable and would only bloat the KV entry and the dedupe key.
 	if (email.length > 254) return true;
