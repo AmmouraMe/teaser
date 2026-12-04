@@ -128,12 +128,26 @@ function hasDeliverableDomain(email) {
 }
 
 /**
+ * Is the part before the last "@" a plain dot-atom (RFC 5322) of at most 64
+ * characters? No second "@", no comma, bracket, quote or other separator, and no
+ * leading, trailing or doubled dot. Unicode letters are allowed (EAI). This turns
+ * away `a@b@c.com`, `a,b@c.com`, `<a>@c.com` and `a..b@c.com`.
+ * @param {string} email
+ */
+function hasDeliverableLocal(email) {
+	const local = email.slice(0, email.lastIndexOf('@'));
+	if (local.length > 64) return false;
+	return /^[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+(\.[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+)*$/u.test(local);
+}
+
+/**
  * Obviously fake or disposable addresses. The OAuth routes never call this —
  * a provider-verified email is real by definition.
  * @param {string} email
  */
 export function isFakeEmail(email) {
 	if (!hasDeliverableDomain(email)) return true;
+	if (!hasDeliverableLocal(email)) return true;
 	// RFC 5321 caps a forward-path at 254 characters; anything longer is not
 	// deliverable and would only bloat the KV entry and the dedupe key.
 	if (email.length > 254) return true;
