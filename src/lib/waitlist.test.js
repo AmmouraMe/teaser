@@ -108,7 +108,8 @@ describe('isFakeEmail', () => {
 		'a.@c.com',
 		'a..b@c.com',
 		`${'a'.repeat(65)}@c.com`,
-		`${'a'.repeat(250)}@x.co`
+		`${'a'.repeat(250)}@x.co`,
+		`a@${'b'.repeat(64)}.com`
 	])('rejects %s', (email) => {
 		expect(isFakeEmail(email)).toBe(true);
 	});

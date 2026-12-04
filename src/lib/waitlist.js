@@ -114,7 +114,7 @@ const FAKE_DOMAINS = [
  * Is the part after the last "@" shaped like a real hostname? Every label is
  * non-empty letters, digits or inner hyphens (Unicode allowed, for IDN), and the
  * last label is at least two characters and not all digits. This turns away
- * `a@b.`, `a@.com`, `a@b..com` and `a@1.2.3.4`, which pass a bare "has a dot"
+ * `a@b.`, `a@.com`, `a@b..com`, `a@1.2.3.4` and a label over 63 characters, which pass a bare "has a dot"
  * test but can never receive mail.
  * @param {string} email
  */
@@ -122,6 +122,8 @@ function hasDeliverableDomain(email) {
 	const domain = email.slice(email.lastIndexOf('@') + 1);
 	const labels = domain.split('.');
 	if (labels.length < 2) return false;
+	// DNS caps a label at 63 characters.
+	if (labels.some((l) => l.length > 63)) return false;
 	if (!labels.every((l) => /^[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?$/u.test(l))) return false;
 	const tld = /** @type {string} */ (labels.at(-1));
 	return tld.length >= 2 && !/^\d+$/.test(tld);
