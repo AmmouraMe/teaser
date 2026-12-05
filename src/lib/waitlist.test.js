@@ -109,7 +109,14 @@ describe('isFakeEmail', () => {
 		'a..b@c.com',
 		`${'a'.repeat(65)}@c.com`,
 		`${'a'.repeat(250)}@x.co`,
-		`a@${'b'.repeat(64)}.com`
+		`a@${'b'.repeat(64)}.com`,
+		'a@gmail.invalid',
+		'jane@mail.test',
+		'jane@corp.example',
+		'jane@printer.local',
+		'jane@x.LOCALHOST',
+		'jane@example.net',
+		'jane@mail.example.org'
 	])('rejects %s', (email) => {
 		expect(isFakeEmail(email)).toBe(true);
 	});

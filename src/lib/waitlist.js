@@ -110,6 +110,10 @@ const FAKE_DOMAINS = [
 	'spam4.me', 'noemail.com', 'nomail.com', 'nomail.org', 'aol.com.invalid'
 ];
 
+/** Top-level names that RFC 2606 and RFC 6761 reserve: no mail ever reaches them. */
+const RESERVED_TLDS = ['test', 'example', 'invalid', 'localhost', 'local', 'onion'];
+const RESERVED_EXAMPLE = ['example.com', 'example.net', 'example.org'];
+
 /**
  * Is the part after the last "@" shaped like a real hostname? Every label is
  * non-empty letters, digits or inner hyphens (Unicode allowed, for IDN), and the
@@ -125,7 +129,10 @@ function hasDeliverableDomain(email) {
 	// DNS caps a label at 63 characters.
 	if (labels.some((l) => l.length > 63)) return false;
 	if (!labels.every((l) => /^[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?$/u.test(l))) return false;
-	const tld = /** @type {string} */ (labels.at(-1));
+	const tld = /** @type {string} */ (labels.at(-1)).toLowerCase();
+	if (RESERVED_TLDS.includes(tld)) return false;
+	// example.net and example.org are reserved the same way as example.com.
+	if (RESERVED_EXAMPLE.includes(labels.slice(-2).join('.').toLowerCase())) return false;
 	return tld.length >= 2 && !/^\d+$/.test(tld);
 }
 
