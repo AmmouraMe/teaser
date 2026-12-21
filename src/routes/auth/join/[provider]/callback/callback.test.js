@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { memoryKV } from '$lib/kv.test-helper.js';
+import { RATE_LIMIT_MAX } from '$lib/waitlist.js';
 
 vi.mock('$lib/oauth.js', async (orig) => ({
 	.../** @type {any} */ (await orig()),
@@ -112,6 +113,30 @@ describe('OAuth join callback', () => {
 		// A repeat sends nothing.
 		await join(env);
 		expect(f).toHaveBeenCalledOnce();
+	});
+
+	it('stops after the per-address limit, as the email form does', async () => {
+		const f = vi.fn(async () => new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', f);
+		const oauth = await import('$lib/oauth.js');
+		const kv = memoryKV();
+		kv.store.set('rl:203.0.113.9', `${RATE_LIMIT_MAX}:${Date.now()}`);
+		vi.mocked(oauth.fetchIdentity).mockResolvedValueOnce({
+			id: '4',
+			username: 'bulk',
+			email: 'bulk@person.dev',
+			verified: true
+		});
+		expect(await join({ WAITLIST: kv, DISCORD_WEBHOOK_URL: 'https://hook' })).toBe('/?join=failed');
+		expect(kv.store.has('counter:unique_emails')).toBe(false);
+		expect(f).not.toHaveBeenCalled();
+	});
+
+	it('counts an accepted signup against the per-address limit', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
+		const kv = memoryKV();
+		await join({ WAITLIST: kv });
+		expect(kv.store.get('rl:203.0.113.9')).toMatch(/^1:\d+$/);
 	});
 
 	it('treats a repeat signup as success without writing or posting', async () => {

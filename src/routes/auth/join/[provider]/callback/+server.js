@@ -1,6 +1,13 @@
 import { redirect, error } from '@sveltejs/kit';
 import { PROVIDERS, exchangeCode, fetchIdentity, STATE_COOKIE } from '$lib/oauth.js';
-import { saveEntry, notifyJoin, hasSeenEmail, isFakeEmail } from '$lib/waitlist.js';
+import {
+	saveEntry,
+	notifyJoin,
+	hasSeenEmail,
+	isFakeEmail,
+	checkRateLimit,
+	recordRateLimit
+} from '$lib/waitlist.js';
 import { notifySignup } from '$lib/spacebot.js';
 
 /**
@@ -102,14 +109,29 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 	// Same rule as the email form: a repeat signup is a success that writes
 	// and posts nothing, so a second click cannot spam the Discord webhook.
 	// (`back` throws a redirect, so it must stay outside the try.)
+	// The email form also caps accepted signups per address; so does this path, or
+	// a script with many verified accounts could spend the 1,000 daily KV writes.
+	let ip = request.headers.get('cf-connecting-ip');
+	if (!ip) {
+		try { ip = getClientAddress(); } catch { /* unavailable */ }
+	}
 	let repeat = false;
+	let limited = false;
 	try {
 		repeat = await hasSeenEmail(env.WAITLIST, entry.email);
-		if (!repeat) await saveEntry(env.WAITLIST, entry);
+		if (!repeat) {
+			const limit = await checkRateLimit(env.WAITLIST, ip);
+			limited = limit.limited;
+			if (!limited) {
+				await saveEntry(env.WAITLIST, entry);
+				await recordRateLimit(env.WAITLIST, ip, limit);
+			}
+		}
 	} catch (err) {
 		console.error('join: KV write failed', err);
 		return back('failed');
 	}
+	if (limited) return back('failed');
 	if (repeat) return back('ok');
 
 	await notifyJoin(env.DISCORD_WEBHOOK_URL, entry);
