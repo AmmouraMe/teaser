@@ -31,6 +31,17 @@ describe('admin load', () => {
 		expect(data.archivedEntries.map((/** @type {any} */ e) => e._kvKey)).toEqual(['entry:3']);
 		expect(data.uniqueEmails).toBe(1);
 	});
+
+	it('counts Discord accounts from Discord joins and old linked entries only', async () => {
+		const kv = memoryKV();
+		const ts = '2026-01-01T00:00:00Z';
+		kv.store.set('entry:1', JSON.stringify({ ts, source: 'discord', provider: { id: '1' } }));
+		kv.store.set('entry:2', JSON.stringify({ ts, discord: { id: '2' } }));
+		kv.store.set('entry:3', JSON.stringify({ ts, discord: { id: '1' } }));
+		kv.store.set('entry:4', JSON.stringify({ ts, source: 'github', provider: { id: '9' } }));
+		const data = await load(/** @type {any} */ ({ locals: { user: admin }, platform: { env: { WAITLIST: kv } } }));
+		expect(data.uniqueDiscords).toBe(2);
+	});
 });
 
 describe('admin archive actions', () => {

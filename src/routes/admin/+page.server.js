@@ -7,7 +7,8 @@ export async function load({ locals, platform }) {
 	}
 
 	const kv = platform?.env?.WAITLIST;
-	/** @type {Array<{ name: string; email: string; insecurity: string; ts: string; archived?: boolean; discord?: { id: string; username: string; globalName?: string; linkedAt: string }; server?: Record<string, any>; client?: Record<string, any> }>} */
+	// `name`, `insecurity` and `discord` only exist on entries from the first form.
+	/** @type {Array<{ email: string; ts: string; source?: string; provider?: { id?: string; username?: string }; name?: string; insecurity?: string; archived?: boolean; discord?: { id: string; username: string; globalName?: string; linkedAt: string }; server?: Record<string, any>; client?: Record<string, any> }>} */
 	const allEntries = [];
 
 	if (kv) {
@@ -40,7 +41,13 @@ export async function load({ locals, platform }) {
 
 	// Compute stats from active (non-archived) entries only
 	const emails = new Set(entries.map((e) => e.email?.toLowerCase()).filter(Boolean));
-	const discords = new Set(entries.map((e) => e.discord?.id).filter(Boolean));
+	// A Discord account reaches an entry two ways: the Discord join button, or the
+	// old link flow's `discord` field.
+	const discords = new Set(
+		entries
+			.map((e) => (e.source === 'discord' ? e.provider?.id : e.discord?.id))
+			.filter(Boolean)
+	);
 	const uniqueEmails = emails.size;
 	const uniqueDiscords = discords.size;
 

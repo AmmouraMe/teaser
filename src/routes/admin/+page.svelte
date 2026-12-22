@@ -54,6 +54,15 @@
 		return c.platform || s.secChUaPlatform || '—';
 	}
 
+	const SOURCE_LABELS = { email: 'Email form', github: 'GitHub', discord: 'Discord', google: 'Google', facebook: 'Facebook', apple: 'Apple' };
+
+	/** How this person joined, with the provider account name when there is one. */
+	function joinedVia(entry) {
+		const label = SOURCE_LABELS[entry.source] ?? entry.source ?? '—';
+		const who = entry.provider?.username;
+		return who && who !== entry.email ? `${label} · ${who}` : label;
+	}
+
 	const geoKeys = ['ip', 'country', 'city', 'region', 'regionCode', 'continent', 'postalCode', 'latitude', 'longitude', 'timezone', 'metroCode'];
 	const netKeys = ['asn', 'asOrganization', 'tlsVersion', 'tlsCipher', 'httpProtocol'];
 	const reqKeys = ['userAgent', 'acceptLanguage', 'referer', 'origin', 'secFetchDest', 'secFetchMode', 'secFetchSite', 'secChUa', 'secChUaMobile', 'secChUaPlatform', 'secChUaPlatformVersion', 'secChUaArch', 'secChUaModel', 'secChUaFullVersion', 'dnt', 'cfRay', 'cfVisitor'];
@@ -106,7 +115,7 @@
 			</div>
 			<div class="stat">
 				<span class="stat-value">{data.uniqueDiscords}</span>
-				<span class="stat-label">Discord Linked</span>
+				<span class="stat-label">Discord Accounts</span>
 			</div>
 		</div>
 
@@ -120,6 +129,9 @@
 		</div>
 
 		{@const displayEntries = showArchived ? data.archivedEntries : data.entries}
+		<!-- Only the first form asked for these, so show them only if a row has one. -->
+		{@const hasName = displayEntries.some((e) => e.name)}
+		{@const hasInsecurity = displayEntries.some((e) => e.insecurity)}
 
 		{#if displayEntries.length === 0}
 			<p class="empty">{showArchived ? 'No archived entries.' : 'No active entries.'}</p>
@@ -131,9 +143,10 @@
 				<thead>
 					<tr>
 						<th>#</th>
-						<th>Name</th>
+						{#if hasName}<th>Name</th>{/if}
 						<th>Email</th>
-						<th>What's Stopping Them</th>
+						<th>Joined Via</th>
+						{#if hasInsecurity}<th>What's Stopping Them</th>{/if}
 						<th>Location</th>
 						<th>Device</th>
 						<th>Submitted</th>
@@ -145,9 +158,10 @@
 					{#each displayEntries as entry, i}
 						<tr class="summary-row" class:expanded={expandedRows.has(i)} onclick={() => toggleRow(i)}>
 							<td class="num">{i + 1}</td>
-							<td>{entry.name}</td>
+							{#if hasName}<td>{entry.name ?? '—'}</td>{/if}
 							<td><a href="mailto:{entry.email}" onclick={(e) => e.stopPropagation()}>{entry.email}</a></td>
-							<td class="insecurity">{entry.insecurity}</td>
+							<td>{joinedVia(entry)}</td>
+							{#if hasInsecurity}<td class="insecurity">{entry.insecurity ?? '—'}</td>{/if}
 							<td class="geo">{geoSummary(entry)}</td>
 							<td class="device">{deviceSummary(entry)}</td>
 							<td class="ts">{new Date(entry.ts).toLocaleString()}</td>
@@ -163,7 +177,7 @@
 						</tr>
 						{#if expandedRows.has(i)}
 							<tr class="detail-row">
-								<td colspan="9">
+								<td colspan={8 + (hasName ? 1 : 0) + (hasInsecurity ? 1 : 0)}>
 									<div class="detail-grid">
 										<!-- Server Data -->
 										{#if entry.server && nonEmpty(entry.server).length > 0}
