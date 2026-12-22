@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { actions, load } from './+page.server.js';
+import { saveEntry } from '$lib/waitlist.js';
 import { memoryKV } from '$lib/kv.test-helper.js';
 
 /** @param {Record<string, string>} fields */
@@ -63,6 +64,56 @@ describe('admin archive actions', () => {
 		expect(JSON.parse(kv.store.get('entry:1') ?? '')).toEqual({ email: 'a@x.co', archived: true });
 		await actions.unarchive(ev());
 		expect(JSON.parse(kv.store.get('entry:1') ?? '')).toEqual({ email: 'a@x.co' });
+	});
+
+	const del = (/** @type {any} */ kv, /** @type {string} */ kvKey, /** @type {any} */ locals = { user: admin }) =>
+		actions.delete(/** @type {any} */ ({ request: form({ kvKey }), locals, platform: { env: { WAITLIST: kv } } }));
+
+	it('delete refuses anonymous callers, live entries and other keys', async () => {
+		const kv = memoryKV();
+		kv.store.set('entry:1', JSON.stringify({ email: 'a@x.co' }));
+		kv.store.set('entry:2', JSON.stringify({ email: 'b@x.co', archived: true }));
+		kv.store.set('seen_email:a@x.co', '1');
+		const before = [...kv.store];
+		expect(await del(kv, 'entry:2', {})).toMatchObject({ status: 401 });
+		expect(await del(kv, 'entry:1')).toMatchObject({ status: 400 });
+		expect(await del(kv, 'seen_email:a@x.co')).toMatchObject({ status: 400 });
+		expect(await del(kv, 'entry:9')).toMatchObject({ status: 404 });
+		expect([...kv.store]).toEqual(before);
+	});
+
+	it('delete removes exactly one person, whatever they signed up with', async () => {
+		// Every signup history of up to four, deleting from every row of each.
+		const pool = ['a@x.co', 'A@X.co', 'b@x.co', 'aa@x.co'];
+		/** @type {string[][]} */
+		let layer = [[]];
+		const histories = [];
+		for (let n = 0; n < 4; n++) {
+			layer = layer.flatMap((h) => pool.map((e) => [...h, e]));
+			histories.push(...layer);
+		}
+		for (const emails of histories) {
+			for (let pick = 0; pick < emails.length; pick++) {
+				const kv = memoryKV();
+				for (const e of emails) await saveEntry(kv, { email: e, ts: '2026-01-01T00:00:00Z', source: 'email' });
+				const key = [...kv.store.keys()].filter((k) => k.startsWith('entry:'))[pick];
+				const entry = JSON.parse(kv.store.get(key) ?? '');
+				kv.store.set(key, JSON.stringify({ ...entry, archived: true }));
+				const target = entry.email.toLowerCase();
+				const others = [...kv.store].filter(
+					([k, v]) =>
+						k !== 'counter:unique_emails' && k !== `seen_email:${target}` &&
+						!(k.startsWith('entry:') && JSON.parse(v).email.toLowerCase() === target)
+				);
+
+				expect(await del(kv, key)).toBeUndefined();
+
+				expect([...kv.store].filter(([k]) => k !== 'counter:unique_emails')).toEqual(others);
+				expect(kv.store.get('counter:unique_emails')).toBe(
+					String(new Set(emails.map((e) => e.toLowerCase())).size - 1)
+				);
+			}
+		}
 	});
 
 	it.each(['counter:unique_emails', 'seen_email:a@x.co', 'entry:', ''])('only touch entry keys, not %j', async (kvKey) => {

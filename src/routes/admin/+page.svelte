@@ -2,8 +2,8 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 
-	/** @type {{ data: import('./$types').PageData }} */
-	let { data } = $props();
+	/** @type {{ data: import('./$types').PageData; form?: import('./$types').ActionData }} */
+	let { data, form } = $props();
 
 	let expandedRows = $state(new Set());
 	let showArchived = $state(false);
@@ -29,6 +29,17 @@
 		if (next.has(i)) next.delete(i);
 		else next.add(i);
 		expandedRows = next;
+	}
+
+	/** Ask before the permanent delete; cancelling sends nothing. */
+	function confirmDelete(email) {
+		return ({ cancel }) => {
+			if (!confirm(`Permanently delete everything stored for ${email ?? 'this entry'}? This cannot be undone.`)) cancel();
+			return async ({ update }) => {
+				await update();
+				expandedRows = new Set();
+			};
+		};
 	}
 
 	function formatValue(val) {
@@ -101,6 +112,8 @@
 		<a class="section-tab" href="/admin/spacebot">SpaceBot</a>
 	</nav>
 
+	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
+
 	{#if data.entries.length === 0 && data.archivedEntries.length === 0}
 		<p class="empty">No entries yet.</p>
 	{:else}
@@ -172,6 +185,12 @@
 										{showArchived ? '↩' : '🗃️'}
 									</button>
 								</form>
+								{#if showArchived}
+									<form method="POST" action="?/delete" use:enhance={confirmDelete(entry.email)}>
+										<input type="hidden" name="kvKey" value={entry._kvKey} />
+										<button type="submit" class="archive-btn" title="Delete permanently" aria-label="Delete permanently">❌</button>
+									</form>
+								{/if}
 							</td>
 							<td class="toggle">{expandedRows.has(i) ? '▲' : '▼'}</td>
 						</tr>
@@ -452,6 +471,11 @@
 		width: 2rem;
 		text-align: center;
 		padding: 0;
+		white-space: nowrap;
+	}
+
+	.error {
+		color: #f66;
 	}
 
 	.archive-cell form {
