@@ -1,4 +1,5 @@
 import { redirect, fail } from '@sveltejs/kit';
+import { deletePerson } from '$lib/waitlist.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, platform }) {
@@ -105,6 +106,30 @@ export const actions = {
 			await kv.put(kvKey, JSON.stringify(entry));
 		} catch {
 			return fail(500, { error: 'Failed to unarchive entry' });
+		}
+	},
+
+	// Permanent, for deletion requests. Archived entries only, so one stray
+	// click on the live list cannot destroy a signup.
+	delete: async ({ request, locals, platform }) => {
+		if (!locals.user) return fail(401);
+		const kv = platform?.env?.WAITLIST;
+		if (!kv) return fail(500, { error: 'KV not available' });
+
+		const formData = await request.formData();
+		const kvKey = formData.get('kvKey');
+		if (!isEntryKey(kvKey)) return fail(400, { error: 'Missing key' });
+
+		const raw = await kv.get(kvKey);
+		if (!raw) return fail(404, { error: 'Entry not found' });
+
+		try {
+			const entry = JSON.parse(raw);
+			if (!entry.archived) return fail(400, { error: 'Archive the entry first' });
+			await deletePerson(kv, kvKey, entry.email);
+		} catch (err) {
+			console.error('admin: delete failed', err);
+			return fail(500, { error: 'Failed to delete. Try again.' });
 		}
 	}
 };

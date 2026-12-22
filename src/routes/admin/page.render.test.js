@@ -21,6 +21,10 @@ describe('admin waitlist table', () => {
 		expect(body).toContain('GitHub · octo');
 	});
 
+	it('offers no permanent delete on the live list', () => {
+		expect(html([{ ts, email: 'a@x.co' }])).not.toContain('?/delete');
+	});
+
 	it('hides the old form columns unless an entry has them', () => {
 		const now = html([{ ts, email: 'a@x.co', source: 'email' }]);
 		expect(now).not.toContain('>Name<');

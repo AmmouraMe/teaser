@@ -60,6 +60,45 @@ export async function hasSeenEmail(kv, email) {
 	return Boolean(await kv.get(`seen_email:${email.toLowerCase()}`));
 }
 
+/**
+ * Remove everything stored about one person, for a deletion request: every
+ * entry with their email (any letter case), the dedupe marker (its key is the
+ * address itself) and their place in the unique counter. `entryKey` is removed
+ * last, so a run that fails part way can be repeated from the same row.
+ *
+ * @param {any} kv
+ * @param {string} entryKey  an `entry:` key belonging to the person
+ * @param {string | undefined} email
+ */
+export async function deletePerson(kv, entryKey, email) {
+	const target = email?.toLowerCase();
+	if (target) {
+		let cursor;
+		do {
+			const list = await kv.list({ prefix: 'entry:', cursor });
+			for (const { name } of list.keys) {
+				if (name === entryKey) continue;
+				let other;
+				try {
+					other = JSON.parse((await kv.get(name)) || 'null');
+				} catch {
+					continue; // malformed: no email to match
+				}
+				if (String(other?.email ?? '').toLowerCase() === target) await kv.delete(name);
+			}
+			cursor = list.list_complete ? undefined : list.cursor;
+		} while (cursor);
+
+		const marker = `seen_email:${target}`;
+		if (await kv.get(marker)) {
+			await kv.delete(marker);
+			const current = parseInt((await kv.get('counter:unique_emails')) || '0', 10);
+			await kv.put('counter:unique_emails', String(Math.max(0, current - 1)));
+		}
+	}
+	await kv.delete(entryKey);
+}
+
 // ── Per-IP rate limit ────────────────────────────────────────────────────────
 
 /** Accepted signups allowed per address in one window. */
