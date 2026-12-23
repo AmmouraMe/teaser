@@ -111,6 +111,34 @@ describe('waitlist email action', () => {
 		expect((await submit({ email: 'b@person.dev' }, { WAITLIST: kv })).success).toBe(true);
 	});
 
+	// KV takes one write a second per key, so any write after the entry can be
+	// refused. Every combination of those three refusals.
+	const AFTER_ENTRY = ['seen_email:', 'counter:', 'rl:'];
+	const combinations = Array.from({ length: 2 ** AFTER_ENTRY.length }, (_, mask) =>
+		AFTER_ENTRY.filter((_, i) => mask & (1 << i))
+	);
+	it.each(combinations.map((c) => [c.join(' ') || 'nothing', c]))(
+		'succeeds and posts once the entry is saved, when KV refuses %s',
+		async (_, refused) => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const f = vi.fn(async () => new Response(null, { status: 204 }));
+			vi.stubGlobal('fetch', f);
+			const kv = memoryKV();
+			const put = kv.put;
+			kv.put = async (k, v) => {
+				if (refused.some((p) => k.startsWith(p))) throw new Error('429 Too Many Requests');
+				await put(k, v);
+			};
+			const env = { WAITLIST: kv, DISCORD_WEBHOOK_URL: 'https://hook' };
+			expect(await submit({ email: 'a@person.dev' }, env)).toEqual({
+				success: true,
+				email: 'a@person.dev'
+			});
+			expect([...kv.store.keys()].filter((k) => k.startsWith('entry:'))).toHaveLength(1);
+			expect(f).toHaveBeenCalledOnce();
+		}
+	);
+
 	it('reports a KV failure instead of claiming success', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const kv = memoryKV();
