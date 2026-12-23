@@ -26,6 +26,11 @@
  * A duplicate is still written — repeat signups are history, not errors — but
  * the unique counter only moves the first time.
  *
+ * Throws only if the entry itself cannot be written. The marker and the counter
+ * are bookkeeping: KV takes one write a second per key, so two signups in the
+ * same second can be refused the counter, and that must not fail a signup that
+ * is already stored.
+ *
  * @param {any} kv
  * @param {WaitlistEntry} entry
  * @returns {Promise<{ stored: boolean; duplicate: boolean }>}
@@ -40,11 +45,16 @@ export async function saveEntry(kv, entry) {
 	await kv.put(`entry:${uid}`, JSON.stringify(entry));
 
 	const emailKey = `seen_email:${entry.email.toLowerCase()}`;
-	const alreadySeen = await kv.get(emailKey);
-	if (!alreadySeen) {
-		await kv.put(emailKey, '1');
-		const current = parseInt((await kv.get('counter:unique_emails')) || '0', 10);
-		await kv.put('counter:unique_emails', String(current + 1));
+	let alreadySeen;
+	try {
+		alreadySeen = await kv.get(emailKey);
+		if (!alreadySeen) {
+			await kv.put(emailKey, '1');
+			const current = parseInt((await kv.get('counter:unique_emails')) || '0', 10);
+			await kv.put('counter:unique_emails', String(current + 1));
+		}
+	} catch (err) {
+		console.error('waitlist: entry saved, bookkeeping failed', err);
 	}
 
 	return { stored: true, duplicate: Boolean(alreadySeen) };
@@ -154,7 +164,8 @@ export async function checkRateLimit(kv, ip) {
 
 /**
  * Record one accepted signup against the window. One KV write. The TTL runs to
- * the end of the original window, so the window stays fixed.
+ * the end of the original window, so the window stays fixed. Never throws: it
+ * runs after the entry is stored.
  *
  * @param {any} kv
  * @param {string | null | undefined} ip
@@ -164,9 +175,13 @@ export async function recordRateLimit(kv, ip, state) {
 	if (!kv || !ip) return;
 	const left = Math.ceil((state.start + RATE_LIMIT_WINDOW * 1000 - Date.now()) / 1000);
 	// KV refuses a TTL under 60 seconds.
-	await kv.put(`rl:${ip}`, `${state.count + 1}:${state.start}`, {
-		expirationTtl: Math.max(60, left)
-	});
+	try {
+		await kv.put(`rl:${ip}`, `${state.count + 1}:${state.start}`, {
+			expirationTtl: Math.max(60, left)
+		});
+	} catch (err) {
+		console.error('waitlist: rate-limit write failed', err);
+	}
 }
 
 // ── Email-form helpers ───────────────────────────────────────────────────────
