@@ -132,6 +132,8 @@
 			</div>
 		</div>
 
+		<p><a class="export" href="/admin/export" download>Download emails (CSV)</a></p>
+
 		<div class="tab-bar">
 			<button class="tab" class:active={!showArchived} onclick={() => { showArchived = false; expandedRows = new Set(); }}>
 				Active ({data.entries.length})
@@ -430,6 +432,13 @@
 	.section-tab.active {
 		color: #fff;
 		border-bottom-color: #7db8ff;
+	}
+
+	.export {
+		display: inline-block;
+		margin-bottom: 1.5rem;
+		color: #7db8ff;
+		font-size: 0.9rem;
 	}
 
 	.count {
