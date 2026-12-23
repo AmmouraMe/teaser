@@ -51,6 +51,35 @@ export async function saveEntry(kv, entry) {
 }
 
 /**
+ * Every stored entry, in key order, with its KV key as `_kvKey`. Malformed
+ * values are skipped.
+ *
+ * @param {any} kv
+ * @returns {Promise<Array<any>>}
+ */
+export async function readEntries(kv) {
+	const entries = [];
+	if (!kv) return entries;
+	let cursor;
+	do {
+		const list = await kv.list({ prefix: 'entry:', cursor });
+		for (const { name } of list.keys) {
+			const value = await kv.get(name);
+			if (!value) continue;
+			try {
+				const parsed = JSON.parse(value);
+				parsed._kvKey = name;
+				entries.push(parsed);
+			} catch {
+				// skip malformed entries
+			}
+		}
+		cursor = list.list_complete ? undefined : list.cursor;
+	} while (cursor);
+	return entries;
+}
+
+/**
  * Has this email already been recorded? One KV read, no writes.
  * @param {any} kv
  * @param {string} email

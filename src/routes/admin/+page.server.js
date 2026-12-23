@@ -1,5 +1,5 @@
 import { redirect, fail } from '@sveltejs/kit';
-import { deletePerson } from '$lib/waitlist.js';
+import { deletePerson, readEntries } from '$lib/waitlist.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, platform }) {
@@ -9,33 +9,10 @@ export async function load({ locals, platform }) {
 
 	const kv = platform?.env?.WAITLIST;
 	// `name`, `insecurity` and `discord` only exist on entries from the first form.
-	/** @type {Array<{ email: string; ts: string; source?: string; provider?: { id?: string; username?: string }; name?: string; insecurity?: string; archived?: boolean; discord?: { id: string; username: string; globalName?: string; linkedAt: string }; server?: Record<string, any>; client?: Record<string, any> }>} */
-	const allEntries = [];
-
-	if (kv) {
-		let cursor = undefined;
-		// Paginate through all KV keys
-		do {
-			/** @type {KVNamespaceListResult<unknown>} */
-			const list = await kv.list({ prefix: 'entry:', cursor });
-			for (const key of list.keys) {
-				const value = await kv.get(key.name);
-				if (value) {
-					try {
-						const parsed = JSON.parse(value);
-						parsed._kvKey = key.name;
-						allEntries.push(parsed);
-					} catch {
-						// skip malformed entries
-					}
-				}
-			}
-			cursor = list.list_complete ? undefined : list.cursor;
-		} while (cursor);
-
-		// Newest first
-		allEntries.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
-	}
+	/** @type {Array<{ _kvKey: string; email: string; ts: string; source?: string; provider?: { id?: string; username?: string }; name?: string; insecurity?: string; archived?: boolean; discord?: { id: string; username: string; globalName?: string; linkedAt: string }; server?: Record<string, any>; client?: Record<string, any> }>} */
+	const allEntries = await readEntries(kv);
+	// Newest first
+	allEntries.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
 	const entries = allEntries.filter((e) => !e.archived);
 	const archivedEntries = allEntries.filter((e) => e.archived);
