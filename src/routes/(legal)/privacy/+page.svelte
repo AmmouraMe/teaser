@@ -1,7 +1,7 @@
 <script>
 	import Seo from '$lib/components/Seo.svelte';
 
-	const UPDATED = '22 August 2026';
+	const UPDATED = '24 December 2026';
 	const CONTACT = 'support@ammoura.me';
 </script>
 
@@ -102,6 +102,15 @@
 	automated ones. We do not use it to build advertising profiles, and we do not sell it.
 </p>
 
+<h3>Visits through a campaign link</h3>
+<p>
+	Some links to this site, such as one printed in a QR code, carry a short campaign code
+	(<code>?t=…</code>). When you open one, we count the visit, whether or not you join the waitlist.
+	We store the code, the date, the number of visits that day and a short scrambled value made from
+	your IP address and the code. That record does not contain the address itself. Someone holding the
+	value could narrow down the address by trying many of them, so we do not call it anonymous.
+</p>
+
 <h3>Analytics</h3>
 <p>
 	We use <strong>Google Analytics 4</strong> on this site. It sets its own identifiers and reports
@@ -189,6 +198,7 @@
 		<strong>Technical and device data attached to a signup</strong> — kept with that entry and
 		deleted with it.
 	</li>
+	<li><strong>Campaign link visit records</strong> — 90 days after your last visit that day.</li>
 	<li><strong>Analytics data</strong> — retained according to Google Analytics' own retention settings.</li>
 </ul>
 <p>If you ask us to delete your data, we do not keep a shadow copy to remember that you asked.</p>

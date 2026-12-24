@@ -17,7 +17,9 @@
 import { looksLikeBrowser } from './traffic.js';
 
 const CODE = /^\d{8}-[a-z0-9]{1,8}$/;
-const KEEP_SECONDS = 90 * 86400;
+/** How long a visit record lives. The privacy page states this number. */
+export const CODE_KEEP_DAYS = 90;
+const KEEP_SECONDS = CODE_KEEP_DAYS * 86400;
 
 /**
  * @param {string | null | undefined} raw
