@@ -5,6 +5,7 @@
 	import { onMount, untrack } from 'svelte';
 	import Seo from '$lib/components/Seo.svelte';
 	import { isFakeEmail } from '$lib/waitlist.js';
+	import { sendFailure } from '$lib/signup.js';
 	import {
 		SITE_NAME,
 		SITE_URL,
@@ -2314,8 +2315,13 @@
 					}
 					submitting = true;
 					formError = '';
-					return async ({ update }) => {
+					return async ({ result, update }) => {
 						submitting = false;
+						const failed = sendFailure(result);
+						if (failed) {
+							formError = failed;
+							return;
+						}
 						await update();
 					};
 				}}
