@@ -171,15 +171,18 @@
 	// script, no hidden content.
 	// The cold open runs over the top of the page. While it is up the page
 	// underneath does not scroll, so the sequence cannot be scrolled out from
-	// behind — see `.held` below.
+	// behind — see `.held` below. Only a mounted page is held: with no script
+	// nothing would ever let go, and the essay would stop at one screen.
 	let intro = $state(true);
+	let mounted = $state(false);
 	function introDone() {
 		intro = false;
 	}
 
 	let reveal = $state(false);
 	onMount(() => {
-		if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+		mounted = true;
+		if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 		reveal = true;
 		const io = new IntersectionObserver(
 			(entries) => {
@@ -205,7 +208,7 @@
 
 <NetIntro signs={NAME} {pool} done={introDone} />
 
-<div class="room" class:reveal class:held={intro}>
+<div class="room" class:reveal class:held={mounted && intro}>
 	<!-- The wall. Texture, not text. -->
 	<div class="wall" aria-hidden="true" role="presentation">
 		{#each wall as row, i}
