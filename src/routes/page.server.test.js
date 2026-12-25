@@ -28,7 +28,8 @@ describe('waitlist email action', () => {
 		const kv = memoryKV();
 		expect(await submit({ email: 'x@mailinator.com' }, { WAITLIST: kv })).toEqual({
 			success: false,
-			error: 'It knows.'
+			error: 'It knows.',
+			email: 'x@mailinator.com'
 		});
 		expect(kv.store.size).toBe(0);
 	});
@@ -116,7 +117,8 @@ describe('waitlist email action', () => {
 		const puts = vi.spyOn(kv, 'put');
 		expect(await submit({ email: 'u9@person.dev' }, { WAITLIST: kv })).toEqual({
 			success: false,
-			error: 'Too many tries. Wait a while.'
+			error: 'Too many tries. Wait a while.',
+			email: 'u9@person.dev'
 		});
 		expect(puts).not.toHaveBeenCalled();
 		expect(kv.store).toEqual(before);
@@ -169,7 +171,8 @@ describe('waitlist email action', () => {
 		};
 		expect(await submit({ email: 'a@person.dev' }, { WAITLIST: kv })).toEqual({
 			success: false,
-			error: 'Something broke. Try again.'
+			error: 'Something broke. Try again.',
+			email: 'a@person.dev'
 		});
 	});
 });

@@ -2065,7 +2065,8 @@
 	// Signed in with Discord: already connected, so offer the server instead.
 	let discordLinked = $state(untrack(() => data.join === 'ok' && data.via === 'discord'));
 
-	let email = $state('');
+	// A refused signup sent without JavaScript comes back with the address.
+	let email = $state(untrack(() => form?.email ?? ''));
 	let clientData = $state('{}');
 
 	// Collect all available browser/device data
@@ -2329,7 +2330,9 @@
 							formError = failed;
 							return;
 						}
-						await update();
+						// A refusal ("try again") is a `success` result to SvelteKit,
+						// whose default then resets the form and wipes the address.
+						await update({ reset: false });
 						// The form, with the focused button, is gone now. Move focus to
 						// the answer so a screen reader says it and Tab carries on there.
 						await tick();

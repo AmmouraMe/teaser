@@ -57,7 +57,9 @@ export const actions = {
 		}
 
 		if (isFakeEmail(email)) {
-			return { success: false, error: 'It knows.' };
+			// Every refusal sends the address back: without JavaScript the reply is a
+			// new page, and the field would otherwise come back empty.
+			return { success: false, error: 'It knows.', email };
 		}
 
 		// ── Collect all available data ──
@@ -86,14 +88,14 @@ export const actions = {
 			// One read per attempt; the write happens only after a signup lands.
 			const limit = await checkRateLimit(kv, ip);
 			if (limit.limited) {
-				return { success: false, error: 'Too many tries. Wait a while.' };
+				return { success: false, error: 'Too many tries. Wait a while.', email };
 			}
 
 			await saveEntry(kv, entry);
 			await recordRateLimit(kv, ip, limit);
 		} catch (err) {
 			console.error('KV write failed:', err);
-			return { success: false, error: 'Something broke. Try again.' };
+			return { success: false, error: 'Something broke. Try again.', email };
 		}
 
 		// Never throws; the entry is already saved, so do not make the visitor wait.

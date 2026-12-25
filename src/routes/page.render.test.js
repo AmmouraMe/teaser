@@ -36,6 +36,13 @@ describe('the signup answer without JavaScript', () => {
 	});
 });
 
+describe('a refused signup', () => {
+	it('keeps the typed address in the field', () => {
+		const body = html({ success: false, error: 'Something broke. Try again.', email: 'a@person.dev' });
+		expect(body).toMatch(/<input[^>]*id="join-email"[^>]*value="a@person\.dev"/);
+	});
+});
+
 describe('the join buttons', () => {
 	/** @param {string | null} code */
 	const buttons = (code) => {
