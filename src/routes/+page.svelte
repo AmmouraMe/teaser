@@ -2049,12 +2049,13 @@
 	};
 	let joinMessage = $derived(data.join && data.join !== 'ok' ? (JOIN_MESSAGES[data.join] ?? '') : '');
 
-	// Initialised from the load data, not an $effect, so the server renders
-	// the confirmation directly instead of flashing the signup form first.
+	// Initialised from the load data and the action result, not an $effect:
+	// effects do not run on the server, and a form sent without JavaScript (or
+	// before it has loaded) is answered by the server's HTML alone.
 	// untrack: only the first value is wanted, so the compiler warning is noise.
-	let submitted = $state(untrack(() => data.join === 'ok'));
+	let submitted = $state(untrack(() => data.join === 'ok' || form?.success === true));
 	let submitting = $state(false);
-	let formError = $state('');
+	let formError = $state(untrack(() => form?.error ?? ''));
 	// Signed in with Discord: already connected, so offer the server instead.
 	let discordLinked = $state(untrack(() => data.join === 'ok' && data.via === 'discord'));
 
