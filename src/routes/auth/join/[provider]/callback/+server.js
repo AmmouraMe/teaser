@@ -9,6 +9,7 @@ import {
 	recordRateLimit
 } from '$lib/waitlist.js';
 import { notifySignup } from '$lib/spacebot.js';
+import { cleanCode } from '$lib/codes.js';
 
 /**
  * Finish an OAuth waitlist signup.
@@ -44,19 +45,28 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 	const provider = params.provider;
 	if (!PROVIDERS.includes(provider)) throw error(404, 'Unknown provider');
 
+	// The start route put `provider:state[:campaign code]` in the cookie.
+	const [from, sent, rawCode] = String(cookies.get(STATE_COOKIE) ?? '').split(':');
+	const campaign = cleanCode(rawCode);
+
 	// `via` lets the confirmation screen skip the redundant "connect Discord"
-	// step for someone who just signed in with Discord.
+	// step for someone who just signed in with Discord. Every other outcome keeps
+	// the campaign code, so an email signup from that screen is still counted.
 	const back = (/** @type {string} */ status) =>
-		redirect(303, status === 'ok' ? `/?join=ok&via=${provider}` : `/?join=${status}`);
+		redirect(
+			303,
+			status === 'ok'
+				? `/?join=ok&via=${provider}`
+				: `/?join=${status}${campaign ? `&t=${campaign}` : ''}`
+		);
 
 	// The user declined on the provider's consent screen. Not an error.
 	if (extra.error) return back('cancelled');
 	if (!code) return back('failed');
 
 	// CSRF: the state cookie must match what came back.
-	const expected = cookies.get(STATE_COOKIE);
 	cookies.delete(STATE_COOKIE, { path: '/' });
-	if (!expected || expected !== `${provider}:${state}`) {
+	if (!sent || from !== provider || sent !== state) {
 		console.warn(`join: state mismatch for ${provider}`);
 		return back('failed');
 	}
@@ -103,7 +113,9 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 		server: {
 			country: request.headers.get('cf-ipcountry') ?? null,
 			userAgent: request.headers.get('user-agent') ?? null
-		}
+		},
+		// Where the email form keeps it, so /admin counts both the same way.
+		...(campaign ? { client: { pageUrl: `${url.origin}/?t=${campaign}` } } : {})
 	};
 
 	// Same rule as the email form: a repeat signup is a success that writes
@@ -136,8 +148,7 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 
 	await notifyJoin(env.DISCORD_WEBHOOK_URL, entry);
 
-	// Tell SpaceBot too, as the email form does: no name or email, and no campaign
-	// code (the OAuth round trip does not carry the page URL). Never breaks the signup.
+	// Tell SpaceBot too, as the email form does: no name or email. Never breaks the signup.
 	const hook = (async () => {
 		let total;
 		try {
@@ -145,7 +156,7 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 			if (Number.isFinite(n)) total = n;
 		} catch { /* omit */ }
 		await notifySignup(env.WAITLIST, {
-			code: null,
+			code: campaign,
 			country: entry.server?.country ?? null,
 			...(total === undefined ? {} : { total })
 		});

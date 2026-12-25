@@ -17,7 +17,8 @@ export async function load({ platform, url, request, getClientAddress }) {
 	// Count a visit through a ?t= code. A data refetch after a form action reloads
 	// this with the same URL, so only the document request itself counts.
 	const dest = url.searchParams.has('t') ? request.headers.get('sec-fetch-dest') : 'empty';
-	if (url.searchParams.has('t') && (!dest || dest === 'document')) {
+	// `join` marks the way back from a provider: the same visit, already counted.
+	if (url.searchParams.has('t') && !url.searchParams.has('join') && (!dest || dest === 'document')) {
 		let ip = request.headers.get('cf-connecting-ip');
 		if (!ip) {
 			try { ip = getClientAddress(); } catch { /* unavailable */ }
@@ -36,6 +37,8 @@ export async function load({ platform, url, request, getClientAddress }) {
 	// 503s is worse than no button.
 	return {
 		providers: configuredProviders(platform?.env),
+		// Carried on the join buttons, so a provider signup counts for the code too.
+		code: cleanCode(url.searchParams.get('t')),
 		join: url.searchParams.get('join'),
 		via: url.searchParams.get('via')
 	};
