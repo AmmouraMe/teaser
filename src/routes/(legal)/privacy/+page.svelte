@@ -1,7 +1,7 @@
 <script>
 	import Seo from '$lib/components/Seo.svelte';
 
-	const UPDATED = '24 December 2026';
+	const UPDATED = '25 December 2026';
 	const CONTACT = 'support@ammoura.me';
 </script>
 
@@ -108,7 +108,8 @@
 	(<code>?t=…</code>). When you open one, we count the visit, whether or not you join the waitlist.
 	We store the code, the date, the number of visits that day and a short scrambled value made from
 	your IP address and the code. That record does not contain the address itself. Someone holding the
-	value could narrow down the address by trying many of them, so we do not call it anonymous.
+	value could narrow down the address by trying many of them, so we do not call it anonymous. If you
+	then join the waitlist, by email or through a sign-in provider, we keep the code with your signup.
 </p>
 
 <h3>Analytics</h3>
@@ -126,7 +127,8 @@
 	<li>
 		<strong>join_state</strong> — a short-lived security cookie set only when you start a sign-in
 		with an external provider. It exists to prevent request-forgery attacks and expires within ten
-		minutes. This is strictly necessary for that flow to be safe.
+		minutes. This is strictly necessary for that flow to be safe. If you arrived through a campaign
+		link, it also holds that link's code.
 	</li>
 	<li>
 		<strong>admin_session</strong> — set only for site administrators signing in to manage the

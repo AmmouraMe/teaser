@@ -2370,7 +2370,7 @@
 				<p class="or">or</p>
 				<div class="providers">
 					{#each data.providers as p (p.id)}
-						<a class="provider provider-{p.id}" href="/auth/join/{p.id}"
+						<a class="provider provider-{p.id}" href="/auth/join/{p.id}{data.code ? `?t=${data.code}` : ''}"
 							aria-label="Join with {p.label}" title="Join with {p.label}">
 							{@html PROVIDER_ICON[p.id]}
 							<span class="provider-label">Join with {p.label}</span>

@@ -156,7 +156,7 @@ describe('page load', () => {
 	it('passes through join status and configured providers', async () => {
 		const url = new URL('https://ammoura.me/?join=ok&via=github');
 		const data = await load(/** @type {any} */ ({ url, platform: { env: { GITHUB_CLIENT_ID: 'a', GITHUB_CLIENT_SECRET: 'b' } } }));
-		expect(data).toEqual({ providers: [{ id: 'github', label: 'GitHub' }], join: 'ok', via: 'github' });
+		expect(data).toEqual({ providers: [{ id: 'github', label: 'GitHub' }], code: null, join: 'ok', via: 'github' });
 	});
 });
 
@@ -184,6 +184,10 @@ describe('load: campaign code visits', () => {
 		expect(await run('?t=20261121-d', { 'user-agent': UA, 'sec-fetch-dest': 'empty' })).toHaveLength(0);
 		expect(await run('?t=20261121-d', { 'user-agent': 'curl/8' })).toHaveLength(0);
 		expect(await run('', { 'user-agent': UA })).toHaveLength(0);
+	});
+
+	it('does not count the way back from a provider a second time', async () => {
+		expect(await run('?join=cancelled&t=20261121-d', { 'user-agent': UA, 'sec-fetch-dest': 'document' })).toHaveLength(0);
 	});
 });
 

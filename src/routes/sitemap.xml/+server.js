@@ -1,7 +1,8 @@
 import { SITE_URL } from '$lib/seo.js';
 
-/** Both legal pages carry "Last updated 22 August 2026". */
-const LEGAL_UPDATED = '2026-08-22';
+/** The "Last updated" date each legal page shows. */
+const PRIVACY_UPDATED = '2026-12-25';
+const TERMS_UPDATED = '2026-08-22';
 
 /** @type {import('./$types').RequestHandler} */
 export function GET() {
@@ -15,8 +16,8 @@ export function GET() {
 	const pages = [
 		{ loc: '/', priority: '1.0', changefreq: 'daily', lastmod: '2026-08-26' },
 		{ loc: '/hammurabi', priority: '0.4', changefreq: 'yearly', lastmod: '2026-09-17' },
-		{ loc: '/privacy', priority: '0.3', changefreq: 'yearly', lastmod: LEGAL_UPDATED },
-		{ loc: '/terms', priority: '0.3', changefreq: 'yearly', lastmod: LEGAL_UPDATED }
+		{ loc: '/privacy', priority: '0.3', changefreq: 'yearly', lastmod: PRIVACY_UPDATED },
+		{ loc: '/terms', priority: '0.3', changefreq: 'yearly', lastmod: TERMS_UPDATED }
 	];
 
 	const xml = `<?xml version="1.0" encoding="UTF-8"?>

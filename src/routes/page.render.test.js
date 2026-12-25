@@ -36,6 +36,19 @@ describe('the signup answer without JavaScript', () => {
 	});
 });
 
+describe('the join buttons', () => {
+	/** @param {string | null} code */
+	const buttons = (code) => {
+		const data = { providers: [{ id: 'discord', label: 'Discord' }], code, join: null, via: null };
+		return render(Page, { props: { data: /** @type {any} */ (data) } }).body;
+	};
+
+	it('carry the campaign code the visitor arrived with', () => {
+		expect(buttons('20261121-d')).toContain('href="/auth/join/discord?t=20261121-d"');
+		expect(buttons(null)).toContain('href="/auth/join/discord"');
+	});
+});
+
 describe('the signup answer for a screen reader', () => {
 	it('announces a refusal', () => {
 		const body = html({ success: false, error: 'Something broke. Try again.' });
