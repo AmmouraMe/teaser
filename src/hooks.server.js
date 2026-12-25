@@ -1,4 +1,5 @@
 import { COOKIE_NAME, verifySession } from '$lib/auth.js';
+import { stripAnalytics } from '$lib/analytics.js';
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
@@ -12,12 +13,18 @@ export async function handle({ event, resolve }) {
 		}
 	}
 
-	const resolved = await resolve(event);
+	const pathname = event.url.pathname;
+	// The route id as well: /%61dmin is routed to /admin, but its pathname
+	// stays encoded.
+	const isAdmin = [pathname, event.route.id].some((p) => p === '/admin' || p?.startsWith('/admin/'));
+
+	const resolved = await resolve(
+		event,
+		isAdmin ? { transformPageChunk: ({ html }) => stripAnalytics(html) } : undefined
+	);
 	// Redirects and fetched responses can have immutable headers. Reuse the
 	// body stream while making the headers writable before applying policy.
 	const response = new Response(resolved.body, resolved);
-	const pathname = event.url.pathname;
-	const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
 	const isAuth = pathname === '/auth' || pathname.startsWith('/auth/');
 
 	// Prevent caching of HTML pages so browsers always get the latest

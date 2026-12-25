@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { handle } from './hooks.server.js';
 import { createSession, COOKIE_NAME } from '$lib/auth.js';
@@ -13,6 +14,7 @@ const SECRET = 'secret';
 async function run(path, cookie, type = 'text/html', resolved = new Response('ok', { headers: { 'content-type': type } })) {
 	const event = /** @type {any} */ ({
 		url: new URL(`https://ammoura.me${path}`),
+		route: { id: null },
 		cookies: { get: (/** @type {string} */ n) => (n === COOKIE_NAME ? cookie : undefined) },
 		platform: { env: { DISCORD_CLIENT_SECRET: SECRET } },
 		locals: {}
@@ -51,6 +53,50 @@ describe('hooks handle', () => {
 			expect(response.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
 		}
 		expect((await run('/administrator', undefined)).response.headers.get('x-frame-options')).toBeNull();
+	});
+});
+
+describe('analytics on admin pages', () => {
+	const template = readFileSync(new URL('./app.html', import.meta.url), 'utf8');
+
+	/** The page the hook would send for this request, built from the real app.html. */
+	async function render(/** @type {string} */ path, /** @type {string | null} */ routeId) {
+		const response = await handle({
+			event: /** @type {any} */ ({
+				url: new URL(`https://ammoura.me${path}`),
+				route: { id: routeId },
+				cookies: { get: () => undefined },
+				locals: {}
+			}),
+			resolve: async (_event, opts) => {
+				const html = await opts?.transformPageChunk?.({ html: template, done: true });
+				return new Response(html ?? template, { headers: { 'content-type': 'text/html' } });
+			}
+		});
+		return { response, html: await response.text() };
+	}
+
+	it.each([
+		['/admin', '/admin'],
+		['/admin/traffic', '/admin/traffic'],
+		['/admin/nothing-here', null],
+		['/%61dmin', '/admin']
+	])('sends no analytics script to %s', async (path, routeId) => {
+		const { response, html } = await render(path, routeId);
+		expect(html).not.toMatch(/googletagmanager|gtag\(|dataLayer/);
+		expect(html).not.toMatch(/<script[^>]+src=/);
+		// Only the analytics block goes: the theme script and the app stay.
+		expect(html).toContain('ammoura-theme');
+		expect(html).toContain('%sveltekit.body%');
+		expect(response.headers.get('x-frame-options')).toBe('DENY');
+	});
+
+	it.each([
+		['/', '/'],
+		['/privacy', '/(legal)/privacy'],
+		['/administrator', null]
+	])('keeps analytics on %s', async (path, routeId) => {
+		expect((await render(path, routeId)).html).toContain('googletagmanager.com/gtag/js');
 	});
 });
 
