@@ -12,11 +12,12 @@ afterEach(() => {
  * @param {Record<string, any>} [env]
  * @param {Record<string, string>} [headers]
  */
-function submit(fields, env = {}, headers = {}) {
+function submit(fields, env = {}, headers = {}, search = '') {
 	const body = new FormData();
 	for (const [k, v] of Object.entries(fields)) body.set(k, v);
-	const request = new Request('https://ammoura.me/', { method: 'POST', body, headers });
-	return actions.default(/** @type {any} */ ({ request, platform: { env }, getClientAddress: () => '203.0.113.9' }));
+	const url = new URL(`https://ammoura.me/${search}`);
+	const request = new Request(url, { method: 'POST', body, headers });
+	return actions.default(/** @type {any} */ ({ request, url, platform: { env }, getClientAddress: () => '203.0.113.9' }));
 }
 
 describe('waitlist email action', () => {
@@ -62,6 +63,29 @@ describe('waitlist email action', () => {
 		expect(JSON.parse(kv.store.get(key) ?? '').client).toEqual({});
 	});
 
+	// Without JavaScript `_clientData` is missing or still the server's `{}`, and
+	// the form posts to the page's own URL, `?t=` and all.
+	it.each([
+		['no client data', {}],
+		['the unfilled field', { _clientData: '{}' }],
+		['unreadable client data', { _clientData: '{nope' }]
+	])('keeps the campaign code from the URL with %s', async (_, fields) => {
+		const kv = memoryKV();
+		await submit({ email: 'a@person.dev', ...fields }, { WAITLIST: kv }, {}, '?t=20261121-D');
+		const key = [...kv.store.keys()].find((k) => k.startsWith('entry:')) ?? '';
+		expect(JSON.parse(kv.store.get(key) ?? '').client).toEqual({ pageUrl: 'https://ammoura.me/?t=20261121-d' });
+	});
+
+	it('keeps the page URL the browser sent, and adds none without a valid code', async () => {
+		const kv = memoryKV();
+		const sent = 'https://ammoura.me/?t=20261122-a';
+		await submit({ email: 'a@person.dev', _clientData: JSON.stringify({ pageUrl: sent }) }, { WAITLIST: kv }, {}, '?t=20261121-d');
+		await submit({ email: 'b@person.dev' }, { WAITLIST: kv }, {}, '?t=not-a-code');
+		const clients = [...kv.store].filter(([k]) => k.startsWith('entry:')).map(([, v]) => JSON.parse(v).client);
+		expect(clients).toContainEqual({ pageUrl: sent });
+		expect(clients).toContainEqual({});
+	});
+
 	it('sends Discord an embed Discord will accept', async () => {
 		// The old email-path notifier sent `Name` and `What's Stopping Them`
 		// fields whose values no longer existed, and Discord 400s an embed
@@ -97,6 +121,7 @@ describe('waitlist email action', () => {
 		const res = await actions.default(
 			/** @type {any} */ ({
 				request,
+				url: new URL(request.url),
 				platform: { env: { WAITLIST: memoryKV(), DISCORD_WEBHOOK_URL: 'https://hook' }, context: { waitUntil } },
 				getClientAddress: () => '203.0.113.9'
 			})
