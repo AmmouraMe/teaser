@@ -15,6 +15,7 @@
  */
 
 import { looksLikeBrowser } from './traffic.js';
+import { entryValues } from './waitlist.js';
 
 const CODE = /^\d{8}-[a-z0-9]{1,8}$/;
 /** How long a visit record lives. The privacy page states this number. */
@@ -72,33 +73,26 @@ export async function recordCode(kv, { code, ip, userAgent, now = new Date() }) 
 export async function signupsByCode(kv) {
 	/** @type {Map<string, { signups: number, first: string }>} */
 	const out = new Map();
-	let cursor;
-	let seen = 0;
-	do {
-		const page = await kv.list({ prefix: 'entry:', cursor });
-		for (const k of page.keys) {
-			if (++seen > 5000) return out;
-			let entry;
-			try {
-				entry = JSON.parse((await kv.get(k.name)) ?? 'null');
-			} catch {
-				continue;
-			}
-			let code = null;
-			try {
-				code = cleanCode(new URL(String(entry?.client?.pageUrl ?? '')).searchParams.get('t'));
-			} catch {
-				/* no page URL, or not a URL */
-			}
-			if (!code) continue;
-			const day = String(entry?.ts ?? '').slice(0, 10);
-			const cur = out.get(code) ?? { signups: 0, first: day };
-			cur.signups += 1;
-			if (day && (!cur.first || day < cur.first)) cur.first = day;
-			out.set(code, cur);
+	for await (const [, value] of entryValues(kv)) {
+		let entry;
+		try {
+			entry = JSON.parse(value ?? 'null');
+		} catch {
+			continue;
 		}
-		cursor = page.list_complete ? undefined : page.cursor;
-	} while (cursor);
+		let code = null;
+		try {
+			code = cleanCode(new URL(String(entry?.client?.pageUrl ?? '')).searchParams.get('t'));
+		} catch {
+			/* no page URL, or not a URL */
+		}
+		if (!code) continue;
+		const day = String(entry?.ts ?? '').slice(0, 10);
+		const cur = out.get(code) ?? { signups: 0, first: day };
+		cur.signups += 1;
+		if (day && (!cur.first || day < cur.first)) cur.first = day;
+		out.set(code, cur);
+	}
 	return out;
 }
 

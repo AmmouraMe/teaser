@@ -16,8 +16,9 @@ function kvWithMeta() {
 		async put(k, v, o) {
 			store.set(k, { v, metadata: o?.metadata });
 		},
-		/** @param {string} k */
+		/** @param {string | string[]} k @returns {Promise<any>} */
 		async get(k) {
+			if (Array.isArray(k)) return new Map(k.map((name) => [name, store.get(name)?.v ?? null]));
 			return store.get(k)?.v ?? null;
 		},
 		/** @param {{ prefix?: string }} o */
