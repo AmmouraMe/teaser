@@ -212,15 +212,15 @@ describe('page load', () => {
 
 describe('load: campaign code visits', () => {
 	const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
-	/** @param {string} search @param {Record<string, string>} headers */
-	const run = async (search, headers) => {
+	/** @param {string} search @param {Record<string, string>} headers @param {string} [method] */
+	const run = async (search, headers, method = 'GET') => {
 		const kv = memoryKV();
 		const puts = [];
 		const wk = /** @type {any} */ ({ ...kv, getWithMetadata: async () => ({ metadata: null }), put: async (/** @type {string} */ k) => void puts.push(k) });
 		await load(/** @type {any} */ ({
 			platform: { env: { WAITLIST: wk } },
 			url: new URL(`https://ammoura.me/${search}`),
-			request: new Request('https://ammoura.me/', { headers }),
+			request: new Request('https://ammoura.me/', { headers, method }),
 			getClientAddress: () => '9.9.9.9'
 		}));
 		return puts;
@@ -234,6 +234,13 @@ describe('load: campaign code visits', () => {
 		expect(await run('?t=20261121-d', { 'user-agent': UA, 'sec-fetch-dest': 'empty' })).toHaveLength(0);
 		expect(await run('?t=20261121-d', { 'user-agent': 'curl/8' })).toHaveLength(0);
 		expect(await run('', { 'user-agent': UA })).toHaveLength(0);
+	});
+
+	// Without JavaScript the form posts to the page's own URL and the server
+	// draws the page again, as a document request with the same `?t=`.
+	it('does not count the page drawn in answer to a form post', async () => {
+		expect(await run('?t=20261121-d', { 'user-agent': UA, 'sec-fetch-dest': 'document' }, 'POST')).toHaveLength(0);
+		expect(await run('?t=20261121-d', { 'user-agent': UA }, 'POST')).toHaveLength(0);
 	});
 
 	it('does not count the way back from a provider a second time', async () => {
