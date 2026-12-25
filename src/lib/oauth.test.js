@@ -8,6 +8,7 @@ import {
 	exchangeCode,
 	fetchIdentity
 } from './oauth.js';
+import svelteConfig from '../../svelte.config.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -76,6 +77,18 @@ describe('provider config', () => {
 		});
 		const apple = new URL(buildAuthorizeUrl('apple', opts));
 		expect(apple.searchParams.get('response_mode')).toBe('form_post');
+	});
+
+	// A form_post callback is a cross-site POST: SvelteKit answers it with a 403
+	// before the route runs unless the provider's origin is trusted. Calling the
+	// handler directly, as the callback tests do, never meets that check.
+	it('trusts the origin of every provider that posts its answer back', () => {
+		const opts = { clientId: 'cid', redirectUri: 'https://x/cb', state: 'st' };
+		const posting = PROVIDERS.map((p) => new URL(buildAuthorizeUrl(p, opts))).filter(
+			(u) => u.searchParams.get('response_mode') === 'form_post'
+		);
+		expect(posting.length).toBeGreaterThan(0);
+		for (const u of posting) expect(svelteConfig.kit?.csrf?.trustedOrigins).toContain(u.origin);
 	});
 });
 
