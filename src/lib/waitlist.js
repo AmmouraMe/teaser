@@ -60,6 +60,30 @@ export async function saveEntry(kv, entry) {
 	return { stored: true, duplicate: Boolean(alreadySeen) };
 }
 
+/** The most keys KV takes in one bulk read. */
+const BULK_READ = 100;
+
+/**
+ * Every `entry:` key and its raw value, in key order. Read in bulk: one Worker
+ * invocation gets 1,000 KV operations and a bulk read counts as one, so a read
+ * per entry stops working near 1,000 signups.
+ *
+ * @param {any} kv
+ * @returns {AsyncGenerator<[string, string | null]>}
+ */
+export async function* entryValues(kv) {
+	let cursor;
+	do {
+		const list = await kv.list({ prefix: 'entry:', cursor });
+		for (let i = 0; i < list.keys.length; i += BULK_READ) {
+			const names = list.keys.slice(i, i + BULK_READ).map((/** @type {any} */ k) => k.name);
+			const values = await kv.get(names);
+			for (const name of names) yield [name, values.get(name) ?? null];
+		}
+		cursor = list.list_complete ? undefined : list.cursor;
+	} while (cursor);
+}
+
 /**
  * Every stored entry, in key order, with its KV key as `_kvKey`. Malformed
  * values are skipped.
@@ -70,22 +94,16 @@ export async function saveEntry(kv, entry) {
 export async function readEntries(kv) {
 	const entries = [];
 	if (!kv) return entries;
-	let cursor;
-	do {
-		const list = await kv.list({ prefix: 'entry:', cursor });
-		for (const { name } of list.keys) {
-			const value = await kv.get(name);
-			if (!value) continue;
-			try {
-				const parsed = JSON.parse(value);
-				parsed._kvKey = name;
-				entries.push(parsed);
-			} catch {
-				// skip malformed entries
-			}
+	for await (const [name, value] of entryValues(kv)) {
+		if (!value) continue;
+		try {
+			const parsed = JSON.parse(value);
+			parsed._kvKey = name;
+			entries.push(parsed);
+		} catch {
+			// skip malformed entries
 		}
-		cursor = list.list_complete ? undefined : list.cursor;
-	} while (cursor);
+	}
 	return entries;
 }
 
@@ -112,21 +130,16 @@ export async function hasSeenEmail(kv, email) {
 export async function deletePerson(kv, entryKey, email) {
 	const target = email?.toLowerCase();
 	if (target) {
-		let cursor;
-		do {
-			const list = await kv.list({ prefix: 'entry:', cursor });
-			for (const { name } of list.keys) {
-				if (name === entryKey) continue;
-				let other;
-				try {
-					other = JSON.parse((await kv.get(name)) || 'null');
-				} catch {
-					continue; // malformed: no email to match
-				}
-				if (String(other?.email ?? '').toLowerCase() === target) await kv.delete(name);
+		for await (const [name, value] of entryValues(kv)) {
+			if (name === entryKey) continue;
+			let other;
+			try {
+				other = JSON.parse(value || 'null');
+			} catch {
+				continue; // malformed: no email to match
 			}
-			cursor = list.list_complete ? undefined : list.cursor;
-		} while (cursor);
+			if (String(other?.email ?? '').toLowerCase() === target) await kv.delete(name);
+		}
 
 		const marker = `seen_email:${target}`;
 		if (await kv.get(marker)) {
