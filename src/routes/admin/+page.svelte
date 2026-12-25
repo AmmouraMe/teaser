@@ -25,6 +25,8 @@
 	}
 
 	function toggleRow(i) {
+		// A drag to select text in a row ends in a click; leave the row as it is.
+		if (window.getSelection()?.toString()) return;
 		const next = new Set(expandedRows);
 		if (next.has(i)) next.delete(i);
 		else next.add(i);
