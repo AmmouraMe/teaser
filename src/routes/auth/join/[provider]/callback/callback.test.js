@@ -15,8 +15,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** @param {Record<string, any>} env */
-async function join(env) {
+/**
+ * @param {Record<string, any>} env
+ * @param {{ waitUntil: (p: Promise<unknown>) => void }} [context]
+ */
+async function join(env, context) {
 	const cookies = {
 		get: () => 'github:abc',
 		delete: () => {}
@@ -24,7 +27,7 @@ async function join(env) {
 	const event = {
 		params: { provider: 'github' },
 		url: new URL('https://ammoura.me/auth/join/github/callback?code=c&state=abc'),
-		platform: { env },
+		platform: { env, context },
 		cookies,
 		request: new Request('https://ammoura.me/'),
 		getClientAddress: () => '203.0.113.9'
@@ -44,6 +47,14 @@ describe('OAuth join callback', () => {
 		expect(await join({ WAITLIST: kv, DISCORD_WEBHOOK_URL: 'https://hook' })).toBe('/?join=ok&via=github');
 		expect(kv.store.get('counter:unique_emails')).toBe('1');
 		expect(f).toHaveBeenCalledOnce();
+	});
+
+	it('redirects without waiting for Discord', async () => {
+		vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+		const waitUntil = vi.fn();
+		const env = { WAITLIST: memoryKV(), DISCORD_WEBHOOK_URL: 'https://hook' };
+		expect(await join(env, { waitUntil })).toBe('/?join=ok&via=github');
+		expect(waitUntil).toHaveBeenCalled();
 	});
 
 	it('sends the visitor back with "failed" when the provider call throws', async () => {

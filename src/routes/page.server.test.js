@@ -85,6 +85,28 @@ describe('waitlist email action', () => {
 		expect(f).toHaveBeenCalledOnce();
 	});
 
+	it('answers without waiting for Discord', async () => {
+		// A webhook that never answers: the reply must not depend on it.
+		const f = vi.fn(() => new Promise(() => {}));
+		vi.stubGlobal('fetch', f);
+		const waitUntil = vi.fn();
+		const body = new FormData();
+		body.set('email', 'a@person.dev');
+		const request = new Request('https://ammoura.me/', { method: 'POST', body });
+		const res = await actions.default(
+			/** @type {any} */ ({
+				request,
+				platform: { env: { WAITLIST: memoryKV(), DISCORD_WEBHOOK_URL: 'https://hook' }, context: { waitUntil } },
+				getClientAddress: () => '203.0.113.9'
+			})
+		);
+		expect(res).toEqual({ success: true, email: 'a@person.dev' });
+		expect(f).toHaveBeenCalledOnce();
+		expect(/** @type {any} */ (f.mock.calls[0])[1].signal).toBeInstanceOf(AbortSignal);
+		// The send is handed to the platform so it is not cut off with the reply.
+		expect(waitUntil).toHaveBeenCalled();
+	});
+
 	it('limits one address to five signups a window, with no writes once limited', async () => {
 		const kv = memoryKV();
 		for (let i = 0; i < 5; i++) {

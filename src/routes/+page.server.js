@@ -96,8 +96,10 @@ export const actions = {
 			return { success: false, error: 'Something broke. Try again.' };
 		}
 
-		// Never throws; the entry is already saved.
-		await notifyJoin(platform?.env?.DISCORD_WEBHOOK_URL, entry);
+		// Never throws; the entry is already saved, so do not make the visitor wait.
+		const notified = notifyJoin(platform?.env?.DISCORD_WEBHOOK_URL, entry);
+		if (platform?.context?.waitUntil) platform.context.waitUntil(notified);
+		else await notified;
 
 		// Tell SpaceBot, if connected. No name or email. Never slows or breaks signup.
 		const hook = (async () => {

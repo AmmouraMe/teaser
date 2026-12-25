@@ -146,7 +146,10 @@ async function finish({ params, url, platform, cookies, request, getClientAddres
 	if (limited) return back('failed');
 	if (repeat) return back('ok');
 
-	await notifyJoin(env.DISCORD_WEBHOOK_URL, entry);
+	// After the redirect where possible: a slow Discord must not hold the visitor.
+	const notified = notifyJoin(env.DISCORD_WEBHOOK_URL, entry);
+	if (platform?.context?.waitUntil) platform.context.waitUntil(notified);
+	else await notified;
 
 	// Tell SpaceBot too, as the email form does: no name or email. Never breaks the signup.
 	const hook = (async () => {
