@@ -2807,10 +2807,6 @@
 		margin-top: -0.3rem;
 	}
 
-	input,
-
-	input:focus,
-
 	/* Autofill overrides are in app.html to avoid Svelte scoping and beat UA styles on iOS Chrome */
 
 	.error {
