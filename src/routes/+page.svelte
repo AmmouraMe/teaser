@@ -1047,6 +1047,10 @@
 
 		let frame;
 		function draw() {
+			// A signup swaps the hero for the confirmation and takes the canvas with
+			// it, but not this component, so the cleanup below has not run. End the
+			// loop here; nothing brings the hero back.
+			if (!flightCanvas) return;
 			const dpr = devicePixelRatio || 1;
 			// On a short phone window the footer is in the flow, below the hero, and
 			// the canvas used to stop where the hero stops: the side beams, thrown
