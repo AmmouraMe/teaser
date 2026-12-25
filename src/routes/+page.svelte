@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/stores';
 	import { replaceState } from '$app/navigation';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import Seo from '$lib/components/Seo.svelte';
 	import { isFakeEmail } from '$lib/waitlist.js';
 	import { sendFailure } from '$lib/signup.js';
@@ -2055,6 +2055,8 @@
 	// untrack: only the first value is wanted, so the compiler warning is noise.
 	let submitted = $state(untrack(() => data.join === 'ok' || form?.success === true));
 	let submitting = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let confirmationEl = $state();
 	let formError = $state(untrack(() => form?.error ?? ''));
 	// Signed in with Discord: already connected, so offer the server instead.
 	let discordLinked = $state(untrack(() => data.join === 'ok' && data.via === 'discord'));
@@ -2324,6 +2326,10 @@
 							return;
 						}
 						await update();
+						// The form, with the focused button, is gone now. Move focus to
+						// the answer so a screen reader says it and Tab carries on there.
+						await tick();
+						confirmationEl?.focus();
 					};
 				}}
 				novalidate
@@ -2349,10 +2355,10 @@
 					</button>
 				</div>
 				{#if formError}
-					<p class="error">{formError}</p>
+					<p class="error" role="alert">{formError}</p>
 				{/if}
 				{#if joinMessage}
-					<p class="error">{joinMessage}</p>
+					<p class="error" role="alert">{joinMessage}</p>
 				{/if}
 			</form>
 
@@ -2390,7 +2396,7 @@
 
 	{#if submitted}
 		<section class="enter">
-			<p class="confirmation">We'll be in touch.</p>
+			<p class="confirmation" tabindex="-1" bind:this={confirmationEl}>We'll be in touch.</p>
 			<p class="discord-prompt">
 				{discordLinked
 					? 'We have your Discord. Come say hello in the meantime.'
@@ -3540,6 +3546,11 @@
 		text-transform: uppercase;
 		opacity: 0.7;
 		text-align: center;
+	}
+
+	/* Focused by script only, and not a control: no ring. */
+	.confirmation:focus {
+		outline: none;
 	}
 
 	.discord-prompt {
