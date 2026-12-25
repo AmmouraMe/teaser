@@ -351,7 +351,8 @@ export function collectServerData(request, event) {
 
 /**
  * Announce a signup to Discord. Never let this fail a signup — the entry is
- * already in KV by the time we get here.
+ * already in KV by the time we get here. Gives up after 5 s; callers hand it to
+ * `waitUntil` so the visitor does not wait for Discord at all.
  *
  * @param {string | undefined} webhookUrl
  * @param {WaitlistEntry} entry
@@ -372,6 +373,7 @@ export async function notifyJoin(webhookUrl, entry) {
 		const res = await fetch(webhookUrl, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
+			signal: AbortSignal.timeout(5000),
 			body: JSON.stringify({
 				embeds: [{ color: 0xff6a3d, title: '📥 New waitlist signup', fields }]
 			})
