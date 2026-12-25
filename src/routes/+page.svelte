@@ -6,6 +6,7 @@
 	import Seo from '$lib/components/Seo.svelte';
 	import { isFakeEmail } from '$lib/waitlist.js';
 	import { sendFailure } from '$lib/signup.js';
+	import { looksAutofilled } from '$lib/autofill.js';
 	import {
 		SITE_NAME,
 		SITE_URL,
@@ -2198,12 +2199,8 @@
 		const fixAll = () => {
 			document.querySelectorAll('input, textarea').forEach((el) => {
 				const computed = getComputedStyle(el);
-				// Detect autofill: background deviates from expected black
-				if (
-					computed.backgroundColor !== bg_rgb &&
-					computed.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-					computed.backgroundColor !== 'transparent'
-				) {
+				// Detect autofill by its solid paint; our own fill is see-through.
+				if (looksAutofilled(computed.backgroundColor, bg_rgb)) {
 					forceStyles(/** @type {HTMLElement} */ (el));
 				}
 			});
