@@ -35,3 +35,15 @@ describe('the signup answer without JavaScript', () => {
 		expect(body).toContain('id="join-email"');
 	});
 });
+
+describe('the signup answer for a screen reader', () => {
+	it('announces a refusal', () => {
+		const body = html({ success: false, error: 'Something broke. Try again.' });
+		expect(body).toMatch(/role="alert"[^>]*>Something broke\. Try again\./);
+	});
+
+	it('has a confirmation that can take focus', () => {
+		const body = html({ success: true, email: 'a@person.dev' });
+		expect(body).toMatch(/<p[^>]*tabindex="-1"[^>]*>We'll be in touch\./);
+	});
+});
