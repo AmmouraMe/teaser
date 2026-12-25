@@ -18,7 +18,8 @@ export async function load({ platform, url, request, getClientAddress }) {
 	// this with the same URL, so only the document request itself counts.
 	const dest = url.searchParams.has('t') ? request.headers.get('sec-fetch-dest') : 'empty';
 	// `join` marks the way back from a provider: the same visit, already counted.
-	if (url.searchParams.has('t') && !url.searchParams.has('join') && (!dest || dest === 'document')) {
+	// A POST is the form sent without JavaScript from a page already counted.
+	if (url.searchParams.has('t') && !url.searchParams.has('join') && request.method === 'GET' && (!dest || dest === 'document')) {
 		let ip = request.headers.get('cf-connecting-ip');
 		if (!ip) {
 			try { ip = getClientAddress(); } catch { /* unavailable */ }
