@@ -67,6 +67,10 @@ export const actions = {
 		const serverData = collectServerData(request, event);
 
 		const clientData = parseClientData(data.get('_clientData'));
+		// JavaScript fills `_clientData`. Without it the form still posts to the
+		// page's own URL, so take the campaign code from there.
+		const urlCode = cleanCode(event.url.searchParams.get('t'));
+		if (urlCode && !clientData.pageUrl) clientData.pageUrl = `${event.url.origin}/?t=${urlCode}`;
 
 		const entry = {
 			email,
