@@ -1,5 +1,6 @@
 <script>
 	import { enhance } from '$app/forms';
+	import { keepFields } from '$lib/forms.js';
 
 	/** @type {{ data: import('./$types').PageData, form: any }} */
 	let { data, form } = $props();
@@ -53,7 +54,7 @@
 
 	<section class="panel">
 		<h2>Connection</h2>
-		<form method="POST" action="?/save" use:enhance class="stack">
+		<form method="POST" action="?/save" use:enhance={keepFields} class="stack">
 			<label>
 				Webhook URL
 				<input type="url" name="url" value={c.connected ? c.url : ''} placeholder="https://…/api/hooks/…" required autocomplete="off" />
@@ -77,20 +78,20 @@
 		<section class="panel">
 			<h2>Status</h2>
 			<div class="row">
-				<form method="POST" action="?/toggle" use:enhance>
+				<form method="POST" action="?/toggle" use:enhance={keepFields}>
 					<input type="hidden" name="enabled" value={c.enabled ? '0' : '1'} />
 					<button type="submit">{c.enabled ? 'Disable' : 'Enable'}</button>
 				</form>
-				<form method="POST" action="?/test" use:enhance>
+				<form method="POST" action="?/test" use:enhance={keepFields}>
 					<button type="submit">Send test</button>
 				</form>
-				<form method="POST" action="?/remove" use:enhance>
+				<form method="POST" action="?/remove" use:enhance={keepFields}>
 					<button type="submit" class="danger">Remove connection</button>
 				</form>
 			</div>
 			<p class="note">Currently {c.enabled ? 'on' : 'off'}.</p>
 
-			<form method="POST" action="?/events" use:enhance class="stack">
+			<form method="POST" action="?/events" use:enhance={keepFields} class="stack">
 				<label class="check"><input type="checkbox" name="signup" checked={c.events.signup} /> signup</label>
 				<label class="check"><input type="checkbox" name="test" checked={c.events.test} /> test</label>
 				<div class="row"><button type="submit">Save events</button></div>
