@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Pre-launch teaser and waitlist site for **Ammoura** (`ammoura.me`), repo `AmmouraMe/teaser`. It is SvelteKit 2 + Svelte 5 in plain JavaScript (JSDoc types, `jsconfig.json`, no TypeScript), running on Cloudflare Pages through `@sveltejs/adapter-cloudflare`. `README.md` is the unedited `sv create` boilerplate and has nothing project-specific in it. There are no agent rule files (AGENTS.md, copilot-instructions) in this repo.
 
+**Check which app `ammoura.me` serves before you work on this one.** On 2026-12-27 it did not serve this repo. `/`, `/privacy` and `/hammurabi` there came from a NebulaKit app (its footer says "Proudly built with NebulaKit"), while the build of `main` was live only at `teaser-8c4.pages.dev`. A merge here still deploys, but visitors to `ammoura.me` do not see it. It is not recorded here whether the domain was moved on purpose, so ask David. Where the rest of this file, or the deploy block at the end, calls this the `ammoura.me` site or "production", read it with that in mind.
+
 ## Contribution Workflow (AmmouraMe org-wide)
 
 The workflow is defined in `../Ammoura-NebulaKit/CLAUDE.md` and applies to every AmmouraMe repo, this one included:
