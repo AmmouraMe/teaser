@@ -2165,15 +2165,6 @@
 		}
 	});
 
-	// Check if user just returned from Discord linking
-	$effect(() => {
-		const linked = $page.url.searchParams.get('linked');
-		if (linked === '1') {
-			submitted = true;
-			discordLinked = true;
-		}
-	});
-
 	// Force-override iOS Chrome autofill styling via JS
 	$effect(() => {
 		if (typeof window === 'undefined') return;
