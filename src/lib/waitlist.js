@@ -159,6 +159,35 @@ export const RATE_LIMIT_MAX = 5;
 export const RATE_LIMIT_WINDOW = 3600;
 
 /**
+ * What the limit counts for an address. One IPv6 connection normally holds a
+ * whole /64, so it is counted by that prefix: per full address, a script could
+ * take a new one for every signup. An IPv4 address, also when written as IPv6
+ * (`::ffff:a.b.c.d`), and anything that does not parse, is counted as it is.
+ *
+ * @param {string} ip
+ * @returns {string}
+ */
+export function rateLimitKey(ip) {
+	const address = ip.split('%')[0];
+	// Only address characters, so nothing can close the bracket below early.
+	if (!address.includes(':') || !/^[0-9a-f:.]+$/i.test(address)) return `rl:${ip}`;
+	let canonical;
+	try {
+		// The URL parser accepts every way of writing an address and gives back one.
+		canonical = new URL(`http://[${address}]`).hostname.slice(1, -1);
+	} catch {
+		return `rl:${ip}`;
+	}
+	const [head, tail] = canonical.split('::').map((part) => (part ? part.split(':') : []));
+	const groups = tail ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail] : head;
+	if (groups[5] === 'ffff' && groups.slice(0, 5).every((g) => g === '0')) {
+		const bytes = groups.slice(6).flatMap((g) => [parseInt(g, 16) >> 8, parseInt(g, 16) & 255]);
+		return `rl:${bytes.join('.')}`;
+	}
+	return `rl:${groups.slice(0, 4).join(':')}::/64`;
+}
+
+/**
  * Read the fixed-window counter for an address. One KV read, no writes.
  * The value is `<count>:<windowStartMs>`.
  *
@@ -168,7 +197,7 @@ export const RATE_LIMIT_WINDOW = 3600;
  */
 export async function checkRateLimit(kv, ip) {
 	if (!kv || !ip) return { limited: false, count: 0, start: Date.now() };
-	const raw = await kv.get(`rl:${ip}`);
+	const raw = await kv.get(rateLimitKey(ip));
 	const [n, s] = (raw || '').split(':').map(Number);
 	const start = s && Date.now() - s < RATE_LIMIT_WINDOW * 1000 ? s : Date.now();
 	const count = s && start === s ? n || 0 : 0;
@@ -189,7 +218,7 @@ export async function recordRateLimit(kv, ip, state) {
 	const left = Math.ceil((state.start + RATE_LIMIT_WINDOW * 1000 - Date.now()) / 1000);
 	// KV refuses a TTL under 60 seconds.
 	try {
-		await kv.put(`rl:${ip}`, `${state.count + 1}:${state.start}`, {
+		await kv.put(rateLimitKey(ip), `${state.count + 1}:${state.start}`, {
 			expirationTtl: Math.max(60, left)
 		});
 	} catch (err) {
