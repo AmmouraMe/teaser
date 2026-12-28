@@ -168,11 +168,13 @@ export const RATE_LIMIT_WINDOW = 3600;
  * @returns {string}
  */
 export function rateLimitKey(ip) {
-	if (!ip.includes(':')) return `rl:${ip}`;
+	const address = ip.split('%')[0];
+	// Only address characters, so nothing can close the bracket below early.
+	if (!address.includes(':') || !/^[0-9a-f:.]+$/i.test(address)) return `rl:${ip}`;
 	let canonical;
 	try {
 		// The URL parser accepts every way of writing an address and gives back one.
-		canonical = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1);
+		canonical = new URL(`http://[${address}]`).hostname.slice(1, -1);
 	} catch {
 		return `rl:${ip}`;
 	}

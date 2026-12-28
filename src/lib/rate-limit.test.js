@@ -48,7 +48,7 @@ describe('rateLimitKey', () => {
 			expect(rateLimitKey(v4)).toBe(`rl:${v4}`);
 			expect(rateLimitKey(`::ffff:${v4}`)).toBe(`rl:${v4}`);
 		}
-		for (const odd of ['203.0.113.9, 10.0.0.1', '203.0.113.9:443', '2001:db8::1, 10.0.0.1', 'x:y']) {
+		for (const odd of ['203.0.113.9, 10.0.0.1', '203.0.113.9:443', '2001:db8::1, 10.0.0.1', '2001:db8::1]:80', '2001:db8::1]/x', 'x:y']) {
 			expect(rateLimitKey(odd)).toBe(`rl:${odd}`);
 		}
 	});
