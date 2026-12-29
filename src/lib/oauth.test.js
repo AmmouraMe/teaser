@@ -6,7 +6,8 @@ import {
 	buildAuthorizeUrl,
 	decodeJwtPayload,
 	exchangeCode,
-	fetchIdentity
+	fetchIdentity,
+	PROVIDER_TIMEOUT_MS
 } from './oauth.js';
 import svelteConfig from '../../svelte.config.js';
 
@@ -151,6 +152,54 @@ describe('exchangeCode', () => {
 			aud: 'https://appleid.apple.com'
 		});
 		expect(sig.length).toBeGreaterThan(80); // raw r||s, 64 bytes
+	});
+});
+
+describe('a provider that never answers', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	// Answers nothing and only settles when the request is aborted.
+	function hang() {
+		const f = vi.fn(
+			(/** @type {string} */ _url, /** @type {RequestInit} */ init) =>
+				new Promise((_, reject) => {
+					init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+				})
+		);
+		vi.stubGlobal('fetch', f);
+		return f;
+	}
+
+	function shortTimeout() {
+		const real = AbortSignal.timeout.bind(AbortSignal);
+		return vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(5));
+	}
+
+	it('is given up on by the token exchange', async () => {
+		const timeout = shortTimeout();
+		hang();
+		await expect(
+			exchangeCode('github', { code: 'c', redirectUri: 'r', env: {} })
+		).rejects.toMatchObject({ name: 'TimeoutError' });
+		expect(timeout).toHaveBeenCalledWith(PROVIDER_TIMEOUT_MS);
+	});
+
+	it.each(['github', 'discord', 'google', 'facebook'])('is given up on by %s', async (p) => {
+		shortTimeout();
+		hang();
+		await expect(fetchIdentity(p, { access_token: 't' })).rejects.toMatchObject({
+			name: 'TimeoutError'
+		});
+	});
+
+	it('is given up on at the GitHub email list too', async () => {
+		shortTimeout();
+		const f = hang();
+		f.mockImplementationOnce(async () => new Response(JSON.stringify({ id: 7, login: 'octo' })));
+		await expect(fetchIdentity('github', { access_token: 't' })).rejects.toMatchObject({
+			name: 'TimeoutError'
+		});
+		expect(f).toHaveBeenCalledTimes(2);
 	});
 });
 
