@@ -1,11 +1,15 @@
 import { redirect, error } from '@sveltejs/kit';
 import { createSession, COOKIE_NAME, ADMIN_STATE_COOKIE } from '$lib/auth.js';
+import { PROVIDER_TIMEOUT_MS } from '$lib/oauth.js';
 
 const ALLOWED_USER = 'davis9001';
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ url, platform, cookies }) {
 	const code = url.searchParams.get('code');
+	// Cancel on Discord's consent screen comes back with `error` and no code.
+	// Not to /admin, which would send them straight to Discord again.
+	if (!code && url.searchParams.has('error')) redirect(302, '/');
 	if (!code) throw error(400, 'Missing authorization code');
 
 	const state = url.searchParams.get('state');
@@ -26,6 +30,7 @@ export async function GET({ url, platform, cookies }) {
 	// Exchange authorization code for access token
 	const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
 		method: 'POST',
+		signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
 		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams({
 			client_id: clientId,
@@ -45,7 +50,8 @@ export async function GET({ url, platform, cookies }) {
 
 	// Fetch the authenticated user's profile
 	const userRes = await fetch('https://discord.com/api/users/@me', {
-		headers: { Authorization: `Bearer ${tokenData.access_token}` }
+		headers: { Authorization: `Bearer ${tokenData.access_token}` },
+		signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
 	});
 
 	if (!userRes.ok) {
