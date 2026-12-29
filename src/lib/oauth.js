@@ -178,6 +178,19 @@ async function clientSecretFor(provider, env) {
 
 // ── flow ─────────────────────────────────────────────────────────────────────
 
+/** How long one request to a provider may take, the reply body included. */
+export const PROVIDER_TIMEOUT_MS = 10_000;
+
+/**
+ * `fetch` that gives up. A provider that never answers would otherwise leave
+ * the visitor waiting on the callback; the throw sends them to "failed".
+ * @param {string} url
+ * @param {RequestInit} [init]
+ */
+function providerFetch(url, init) {
+	return fetch(url, { ...init, signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) });
+}
+
 /**
  * @param {string} provider
  * @param {{ clientId: string; redirectUri: string; state: string }} opts
@@ -205,7 +218,7 @@ export async function exchangeCode(provider, { code, redirectUri, env }) {
 	const clientId = env[c.idVar];
 	const clientSecret = await clientSecretFor(provider, env);
 
-	const res = await fetch(c.tokenUrl, {
+	const res = await providerFetch(c.tokenUrl, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/x-www-form-urlencoded',
@@ -242,14 +255,14 @@ export async function fetchIdentity(provider, tokens) {
 
 	if (provider === 'github') {
 		const headers = { Authorization: `Bearer ${access}`, 'User-Agent': 'ammoura-teaser' };
-		const userRes = await fetch('https://api.github.com/user', { headers });
+		const userRes = await providerFetch('https://api.github.com/user', { headers });
 		if (!userRes.ok) return null;
 		const user = await userRes.json();
 
 		// A GitHub profile email is often null or unverified; the emails
 		// endpoint is the only reliable source.
 		let email = null;
-		const emailRes = await fetch('https://api.github.com/user/emails', { headers });
+		const emailRes = await providerFetch('https://api.github.com/user/emails', { headers });
 		if (emailRes.ok) {
 			const emails = await emailRes.json();
 			const primary = emails.find((/** @type {any} */ e) => e.primary && e.verified);
@@ -260,7 +273,7 @@ export async function fetchIdentity(provider, tokens) {
 	}
 
 	if (provider === 'discord') {
-		const res = await fetch('https://discord.com/api/users/@me', {
+		const res = await providerFetch('https://discord.com/api/users/@me', {
 			headers: { Authorization: `Bearer ${access}` }
 		});
 		if (!res.ok) return null;
@@ -275,7 +288,7 @@ export async function fetchIdentity(provider, tokens) {
 	}
 
 	if (provider === 'google') {
-		const res = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+		const res = await providerFetch('https://openidconnect.googleapis.com/v1/userinfo', {
 			headers: { Authorization: `Bearer ${access}` }
 		});
 		if (!res.ok) return null;
@@ -290,7 +303,7 @@ export async function fetchIdentity(provider, tokens) {
 	}
 
 	if (provider === 'facebook') {
-		const res = await fetch(
+		const res = await providerFetch(
 			`https://graph.facebook.com/me?fields=id,name,email&access_token=${encodeURIComponent(access)}`
 		);
 		if (!res.ok) return null;
