@@ -80,6 +80,38 @@ describe('admin login', () => {
 		expect(await verifySession(cookies.values.get(COOKIE_NAME), env.DISCORD_CLIENT_SECRET)).toEqual({ username: 'davis9001' });
 	});
 
+	it('goes home when the sign-in is cancelled on Discord', async () => {
+		const fetch = vi.fn();
+		vi.stubGlobal('fetch', fetch);
+		const url = new URL('https://ammoura.me/auth/discord/callback?error=access_denied&state=s');
+		const r = await thrown(() => callback(/** @type {any} */ ({ url, platform: { env }, cookies: jar() })));
+		expect(r.status).toBe(302);
+		expect(r.location).toBe('/');
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it.each(['/oauth2/token', '/users/@me'])('gives up when %s never answers', async (silent) => {
+		const limit = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (/** @type {string} */ address, /** @type {RequestInit} */ init) => {
+				if (!address.endsWith(silent)) return Response.json({ access_token: 't' });
+				return new Promise((_, reject) => {
+					init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+					limit.abort(new Error('timed out'));
+				});
+			})
+		);
+		const cookies = jar();
+		cookies.set(ADMIN_STATE_COOKIE, 's');
+		const url = new URL('https://ammoura.me/auth/discord/callback?code=c&state=s');
+		const e = await thrown(() => callback(/** @type {any} */ ({ url, platform: { env }, cookies })));
+		expect(e.message).toBe('timed out');
+		expect(timeout).toHaveBeenCalledWith(10_000);
+		expect(cookies.values.has(COOKIE_NAME)).toBe(false);
+	});
+
 	it('refuses anyone else', async () => {
 		const cookies = jar();
 		cookies.set(ADMIN_STATE_COOKIE, 's');
