@@ -60,7 +60,8 @@
 					Visits through a <code>?t=</code> link, such as a printed QR code. A visit is a page load in a
 					browser that is not a known bot. A visitor is one address on one day, so a person
 					who comes back on another day counts again. Visits are counted from when this went live. Signups
-					are read from the page each one came from, so they reach back to the first.
+					are read from the page each one came from, so they reach back to the first. Archived
+					signups are not counted.
 				</p>
 				{#if codes.codes.length === 0}
 					<p class="empty">No visits or signups through a code yet.</p>

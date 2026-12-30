@@ -67,6 +67,7 @@ export async function recordCode(kv, { code, ip, userAgent, now = new Date() }) 
 /**
  * Signups by the code on the page they signed up from. Every email entry keeps
  * `client.pageUrl`, so this reaches back before the visit counter existed.
+ * Archived entries are not counted.
  * @param {any} kv
  * @returns {Promise<Map<string, { signups: number, first: string }>>}
  */
@@ -80,6 +81,7 @@ export async function signupsByCode(kv) {
 		} catch {
 			continue;
 		}
+		if (entry?.archived) continue;
 		let code = null;
 		try {
 			code = cleanCode(new URL(String(entry?.client?.pageUrl ?? '')).searchParams.get('t'));

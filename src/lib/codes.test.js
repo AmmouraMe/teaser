@@ -134,4 +134,15 @@ describe('signups by code', () => {
 			expect.objectContaining({ code: '20261121-d', visits: 0, visitors: 0, signups: 2, first: '2026-11-13', days: [] })
 		]);
 	});
+
+	it('leaves out archived entries, as the waitlist totals and the export do', async () => {
+		const kv = kvWithMeta();
+		const client = { pageUrl: 'https://ammoura.me/?t=20261121-d' };
+		entry(kv, '1', { ts: '2026-11-13T10:00:00Z', client, archived: true });
+		entry(kv, '2', { ts: '2026-11-14T10:00:00Z', client });
+		entry(kv, '3', { ts: '2026-11-15T10:00:00Z', client: { pageUrl: 'https://ammoura.me/?t=20261121-e' }, archived: true });
+		expect([...(await signupsByCode(kv))]).toEqual([['20261121-d', { signups: 1, first: '2026-11-14' }]]);
+		// A code with no visits and only archived signups is not listed.
+		expect((await readCodes(kv)).codes.map((c) => c.code)).toEqual(['20261121-d']);
+	});
 });
