@@ -19,12 +19,12 @@ describe('privacy page', () => {
 	const text = body.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
 
 	it('says what a sign-in provider join records about the browser', () => {
-		expect(text).toContain('we record your country and your browser’s user agent');
+		expect(text).toContain('your entry keeps your country and your browser’s user agent');
 	});
 
 	it('says how long a signup keeps the address for the rate limit', () => {
 		expect(RATE_LIMIT_WINDOW).toBe(3600);
-		expect(text).toContain('keep your IP address (for IPv6, its network prefix) for up to one hour');
-		expect(text).toContain('Signup limit records — no more than one hour.');
+		expect(text).toContain('keep your IP address (for IPv6, its network prefix) for about an hour');
+		expect(text).toContain('Signup limit records — about an hour.');
 	});
 });

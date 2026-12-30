@@ -103,13 +103,14 @@
 </p>
 
 <p>
-	If you join through a sign-in provider instead of the form, we record your country and your
-	browser’s user agent, not the rest of that list.
+	If you join through a sign-in provider instead of the form, the list above does not apply in
+	full: of the details about your request and device, your entry keeps your country and your
+	browser’s user agent, plus any campaign code.
 </p>
 
 <p>
 	To limit repeated signups, both ways of joining also keep your IP address (for IPv6, its network
-	prefix) for up to one hour, in a counter that is separate from your waitlist entry.
+	prefix) for about an hour, in a counter that is separate from your waitlist entry.
 </p>
 
 <h3>Visits through a campaign link</h3>
@@ -210,7 +211,7 @@
 		<strong>Technical and device data attached to a signup</strong> — kept with that entry and
 		deleted with it.
 	</li>
-	<li><strong>Signup limit records</strong> — no more than one hour.</li>
+	<li><strong>Signup limit records</strong> — about an hour.</li>
 	<li><strong>Campaign link visit records</strong> — 90 days after your last visit that day.</li>
 	<li><strong>Analytics data</strong> — retained according to Google Analytics' own retention settings.</li>
 </ul>
