@@ -37,6 +37,12 @@ describe('admin waitlist table', () => {
 		expect(body).toContain('>"Linux"<');
 	});
 
+	it('writes to the signup address only, even when it carries mail headers', () => {
+		const body = html([{ ts, email: 'x?bcc=spy%40evil.com&body=hi@gmail.com' }]);
+		const href = /href="(mailto:[^"]*)"/.exec(body)?.[1] ?? '';
+		expect(new URL(href.replaceAll('&amp;', '&')).search).toBe('');
+	});
+
 	it('offers no permanent delete on the live list', () => {
 		expect(html([{ ts, email: 'a@x.co' }])).not.toContain('?/delete');
 	});

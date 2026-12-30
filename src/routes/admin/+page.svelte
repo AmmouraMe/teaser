@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { mailtoHref } from '$lib/mailto.js';
 
 	/** @type {{ data: import('./$types').PageData; form?: import('./$types').ActionData }} */
 	let { data, form } = $props();
@@ -178,7 +179,7 @@
 						<tr class="summary-row" class:expanded={expandedRows.has(i)} onclick={() => toggleRow(i)}>
 							<td class="num">{i + 1}</td>
 							{#if hasName}<td>{entry.name ?? '—'}</td>{/if}
-							<td><a href="mailto:{entry.email}" onclick={(e) => e.stopPropagation()}>{entry.email}</a></td>
+							<td><a href={mailtoHref(entry.email)} onclick={(e) => e.stopPropagation()}>{entry.email}</a></td>
 							<td>{joinedVia(entry)}</td>
 							{#if hasInsecurity}<td class="insecurity">{entry.insecurity ?? '—'}</td>{/if}
 							<td class="geo">{geoSummary(entry)}</td>
