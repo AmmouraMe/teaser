@@ -64,7 +64,9 @@
 	function deviceSummary(entry) {
 		const c = entry.client || {};
 		const s = entry.server || {};
-		return c.platform || s.secChUaPlatform || '—';
+		// `client` is whatever the visitor posted: print only text, because an
+		// object with no usable toString throws and takes the whole page with it.
+		return [c.platform, s.secChUaPlatform].find((v) => v && typeof v === 'string') ?? '—';
 	}
 
 	const SOURCE_LABELS = { email: 'Email form', github: 'GitHub', discord: 'Discord', google: 'Google', facebook: 'Facebook', apple: 'Apple' };

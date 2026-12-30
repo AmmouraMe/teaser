@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from 'svelte/server';
 import Page from './+page.svelte';
+import { parseClientData } from '$lib/waitlist.js';
 
 /** @param {Record<string, any>[]} entries */
 function html(entries) {
@@ -19,6 +20,21 @@ describe('admin waitlist table', () => {
 		expect(body).toContain('Joined Via');
 		expect(body).toContain('Email form');
 		expect(body).toContain('GitHub · octo');
+	});
+
+	// `client` is whatever the visitor's browser posted, so it can hold any JSON.
+	// An object with no usable toString throws when printed, which took the whole
+	// page down and left no way to archive the entry.
+	it('still lists everyone when a visitor posted a platform that is not text', () => {
+		const posted = parseClientData('{"platform":{"toString":null,"valueOf":null}}');
+		const body = html([
+			{ ts, email: 'bad@x.co', client: posted, server: { secChUaPlatform: '"Linux"' } },
+			{ ts, email: 'good@x.co', client: { platform: 'MacIntel' } }
+		]);
+		expect(body).toContain('bad@x.co');
+		expect(body).toContain('good@x.co');
+		expect(body).toContain('MacIntel');
+		expect(body).toContain('>"Linux"<');
 	});
 
 	it('offers no permanent delete on the live list', () => {
