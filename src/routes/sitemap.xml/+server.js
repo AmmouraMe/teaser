@@ -1,7 +1,7 @@
 import { SITE_URL } from '$lib/seo.js';
 
 /** The "Last updated" date each legal page shows. */
-const PRIVACY_UPDATED = '2026-12-25';
+const PRIVACY_UPDATED = '2026-12-30';
 const TERMS_UPDATED = '2026-08-22';
 
 /** @type {import('./$types').RequestHandler} */
