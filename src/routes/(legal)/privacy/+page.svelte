@@ -1,7 +1,7 @@
 <script>
 	import Seo from '$lib/components/Seo.svelte';
 
-	const UPDATED = '25 December 2026';
+	const UPDATED = '30 December 2026';
 	const CONTACT = 'support@ammoura.me';
 </script>
 
@@ -102,6 +102,16 @@
 	automated ones. We do not use it to build advertising profiles, and we do not sell it.
 </p>
 
+<p>
+	If you join through a sign-in provider instead of the form, we record your country and your
+	browser’s user agent, not the rest of that list.
+</p>
+
+<p>
+	To limit repeated signups, both ways of joining also keep your IP address (for IPv6, its network
+	prefix) for up to one hour, in a counter that is separate from your waitlist entry.
+</p>
+
 <h3>Visits through a campaign link</h3>
 <p>
 	Some links to this site, such as one printed in a QR code, carry a short campaign code
@@ -200,6 +210,7 @@
 		<strong>Technical and device data attached to a signup</strong> — kept with that entry and
 		deleted with it.
 	</li>
+	<li><strong>Signup limit records</strong> — no more than one hour.</li>
 	<li><strong>Campaign link visit records</strong> — 90 days after your last visit that day.</li>
 	<li><strong>Analytics data</strong> — retained according to Google Analytics' own retention settings.</li>
 </ul>
