@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { saveEntry, notifyJoin, isFakeEmail, collectServerData, parseClientData, MAX_CLIENT_DATA } from './waitlist.js';
+import { saveEntry, notifyJoin, escapeDiscord, isFakeEmail, collectServerData, parseClientData, MAX_CLIENT_DATA } from './waitlist.js';
 import { memoryKV } from './kv.test-helper.js';
 
 afterEach(() => {
@@ -28,7 +28,37 @@ describe('saveEntry', () => {
 	});
 });
 
+describe('escapeDiscord', () => {
+	it('escapes every formatting character and keeps the text', () => {
+		const alphabet = 'ab1 .@+-()\\*_~`|[]<>é';
+		let seed = 1;
+		const next = (/** @type {number} */ n) => (seed = (seed * 48271) % 2147483647) % n;
+		for (let run = 0; run < 500; run++) {
+			const text = Array.from({ length: next(30) }, () => alphabet[next(alphabet.length)]).join('');
+			const out = escapeDiscord(text);
+			// Every backslash pairs with what follows it; nothing special is left bare.
+			expect(out.replace(/\\./g, '')).not.toMatch(/[\\*_~`|[\]<>]/);
+			expect(out.replace(/\\(.)/g, '$1')).toBe(text);
+		}
+	});
+});
+
 describe('notifyJoin', () => {
+	it('shows a stranger’s name and address as typed, not as formatting', async () => {
+		const f = vi.fn(async () => new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', f);
+		await notifyJoin('https://hook', {
+			...entry('john__doe@person.dev'),
+			source: 'google',
+			provider: { id: '1', username: '[Review](https://evil.dev)' }
+		});
+		const body = JSON.parse(/** @type {any} */ (f.mock.calls[0])[1].body);
+		const value = (/** @type {string} */ name) =>
+			body.embeds[0].fields.find((/** @type {any} */ x) => x.name === name).value;
+		expect(value('Email')).toBe('john\\_\\_doe@person.dev');
+		expect(value('Account')).toBe('\\[Review\\](https://evil.dev)');
+	});
+
 	it('does nothing without a webhook', async () => {
 		const f = vi.fn();
 		vi.stubGlobal('fetch', f);

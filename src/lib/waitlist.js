@@ -392,6 +392,18 @@ export function collectServerData(request, event) {
 }
 
 /**
+ * Make a visitor's text show as typed in a Discord message. The address and the
+ * provider account name are strangers' text: unescaped, a display name such as
+ * `[Review](https://…)` renders as a disguised link, and underscores in an
+ * address vanish into italics.
+ *
+ * @param {string} text
+ */
+export function escapeDiscord(text) {
+	return text.replace(/[\\*_~`|[\]<>]/g, '\\$&');
+}
+
+/**
  * Announce a signup to Discord. Never let this fail a signup — the entry is
  * already in KV by the time we get here. Gives up after 5 s; callers hand it to
  * `waitUntil` so the visitor does not wait for Discord at all.
@@ -402,10 +414,10 @@ export function collectServerData(request, event) {
 export async function notifyJoin(webhookUrl, entry) {
 	if (!webhookUrl) return;
 
-	const fields = [{ name: 'Email', value: entry.email, inline: true }];
+	const fields = [{ name: 'Email', value: escapeDiscord(entry.email), inline: true }];
 	fields.push({ name: 'Via', value: entry.source, inline: true });
 	if (entry.provider?.username) {
-		fields.push({ name: 'Account', value: entry.provider.username, inline: true });
+		fields.push({ name: 'Account', value: escapeDiscord(String(entry.provider.username)), inline: true });
 	}
 	if (entry.server?.country) {
 		fields.push({ name: 'Country', value: entry.server.country, inline: true });
