@@ -3,6 +3,9 @@ const COOKIE_NAME = 'admin_session';
 export const ADMIN_STATE_COOKIE = 'admin_state';
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+/** What an admin form shows when the session ran out with the page still open. */
+export const SIGNED_OUT = 'Your sign-in has ended, so nothing changed. Reload the page to sign in again.';
+
 /** @param {string} secret @param {KeyUsage[]} usages */
 function hmacKey(secret, usages) {
 	return crypto.subtle.importKey(

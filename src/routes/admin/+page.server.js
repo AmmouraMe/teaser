@@ -1,5 +1,6 @@
 import { redirect, fail } from '@sveltejs/kit';
 import { deletePerson, readEntries } from '$lib/waitlist.js';
+import { SIGNED_OUT } from '$lib/auth.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, platform }) {
@@ -45,7 +46,7 @@ function isEntryKey(key) {
 /** @type {import('./$types').Actions} */
 export const actions = {
 	archive: async ({ request, locals, platform }) => {
-		if (!locals.user) return fail(401);
+		if (!locals.user) return fail(401, { error: SIGNED_OUT });
 		const kv = platform?.env?.WAITLIST;
 		if (!kv) return fail(500, { error: 'KV not available' });
 
@@ -66,7 +67,7 @@ export const actions = {
 	},
 
 	unarchive: async ({ request, locals, platform }) => {
-		if (!locals.user) return fail(401);
+		if (!locals.user) return fail(401, { error: SIGNED_OUT });
 		const kv = platform?.env?.WAITLIST;
 		if (!kv) return fail(500, { error: 'KV not available' });
 
@@ -89,7 +90,7 @@ export const actions = {
 	// Permanent, for deletion requests. Archived entries only, so one stray
 	// click on the live list cannot destroy a signup.
 	delete: async ({ request, locals, platform }) => {
-		if (!locals.user) return fail(401);
+		if (!locals.user) return fail(401, { error: SIGNED_OUT });
 		const kv = platform?.env?.WAITLIST;
 		if (!kv) return fail(500, { error: 'KV not available' });
 

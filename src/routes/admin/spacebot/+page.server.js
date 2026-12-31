@@ -8,6 +8,7 @@ import {
 	sendToSpaceBot,
 	CONFIG_KEY
 } from '$lib/spacebot.js';
+import { SIGNED_OUT } from '$lib/auth.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, platform }) {
@@ -18,7 +19,7 @@ export async function load({ locals, platform }) {
 
 /** @param {any} event */
 function guard({ locals, platform }) {
-	if (!locals.user) return { err: fail(401) };
+	if (!locals.user) return { err: fail(401, { error: SIGNED_OUT }) };
 	const kv = platform?.env?.WAITLIST;
 	if (!kv) return { err: fail(500, { error: 'KV not available' }) };
 	return { kv };
