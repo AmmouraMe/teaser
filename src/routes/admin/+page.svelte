@@ -29,6 +29,10 @@
 	function toggleRow(i) {
 		// A drag to select text in a row ends in a click; leave the row as it is.
 		if (window.getSelection()?.toString()) return;
+		flipRow(i);
+	}
+
+	function flipRow(i) {
 		const next = new Set(expandedRows);
 		if (next.has(i)) next.delete(i);
 		else next.add(i);
@@ -203,7 +207,17 @@
 									</form>
 								{/if}
 							</td>
-							<td class="toggle">{expandedRows.has(i) ? '▲' : '▼'}</td>
+							<td class="toggle">
+								<!-- A button, so a keyboard can open the row too. It does not
+								     ask about selected text: pressing it is never a drag. -->
+								<button
+									type="button"
+									class="toggle-btn"
+									aria-expanded={expandedRows.has(i)}
+									aria-label="Details for {entry.email}"
+									onclick={(e) => { e.stopPropagation(); flipRow(i); }}
+								>{expandedRows.has(i) ? '▲' : '▼'}</button>
+							</td>
 						</tr>
 						{#if expandedRows.has(i)}
 							<tr class="detail-row">
@@ -606,10 +620,23 @@
 	}
 
 	.toggle {
-		color: #666;
-		font-size: 0.7rem;
 		width: 1.5rem;
 		text-align: center;
+	}
+
+	.toggle-btn {
+		background: none;
+		border: none;
+		cursor: pointer;
+		color: #666;
+		font-size: 0.7rem;
+		padding: 0.3rem 0.4rem;
+		border-radius: 4px;
+	}
+
+	.toggle-btn:focus-visible {
+		outline: 2px solid #7db8ff;
+		color: #fff;
 	}
 
 	.summary-row {
