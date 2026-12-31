@@ -11,4 +11,12 @@ describe('admin layout', () => {
 		// reach the descendants themselves, not only the wrapper.
 		expect(css).toMatch(/\.admin[\w.-]*\s+\*[\s\S]*?user-select:\s*text/);
 	});
+
+	it('keeps the admin ground dark when the visitor theme is light', () => {
+		// Both `html` and `body`: the root layout paints each of them, and the
+		// light theme's body rule has to be outranked, not only followed.
+		expect(css).toMatch(
+			/html:root:has\(\.admin\),\s*html:root:has\(\.admin\) body\s*\{[^}]*background:\s*#0e0e0e;[^}]*color-scheme:\s*dark/
+		);
+	});
 });
