@@ -80,12 +80,10 @@ export function localDays(now, count, timeZone) {
 		const g = Date.parse(`${date}T00:00:00Z`);
 		return g - offsetMinutes(timeZone, g - offsetMinutes(timeZone, g) * 60000) * 60000;
 	};
-	/** @type {string[]} */
-	const dates = [];
-	for (let i = count - 1; i >= 0; i--) {
-		const d = fmt.format(new Date(now.getTime() - i * 86400000));
-		if (!dates.includes(d)) dates.push(d);
-	}
+	// Step back through the calendar, not in 24-hour steps from `now`: a clock
+	// change makes a day 23 or 25 hours long, and those steps then skip a date.
+	const today = Date.parse(`${fmt.format(now)}T00:00:00Z`);
+	const dates = Array.from({ length: count }, (_, i) => isoDate(new Date(today - (count - 1 - i) * 86400000)));
 	return dates.map((date) => {
 		const next = fmt.format(new Date(Date.parse(`${date}T12:00:00Z`) + 86400000));
 		return { date, start: new Date(startOf(date)).toISOString(), end: new Date(startOf(next) - 1000).toISOString() };
