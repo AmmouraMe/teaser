@@ -2371,19 +2371,7 @@
 			{/if}
 			</div>
 
-			<!-- Track 1 of Ammoura.me. Playing it re-runs the flight on a loop. -->
-			<button class="play-btn" onclick={togglePlay} aria-pressed={playing}
-				aria-label={playing ? 'Pause BIRTH' : 'Play BIRTH by davis9001'}>
-				{#if playing}
-					<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-				{:else}
-					<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
-				{/if}
-				<span class="play-label">{playing ? 'Playing' : 'Play'}</span>
-				<span class="play-track">BIRTH &middot; davis9001</span>
-			</button>
-			<audio bind:this={audioEl} src="/audio/01-birth.mp3" preload="metadata"
-				onplay={onPlay} onpause={onPause} onended={onEnded}></audio>
+			{@render player()}
 
 			{@render socials()}
 		</section>
@@ -2403,10 +2391,30 @@
 				</svg>
 				Join the Ammoura Discord
 			</a>
+			{@render player()}
 			{@render socials()}
 		</section>
 	{/if}
+
+	<!-- Outside both views on purpose: removing an audio element pauses it, and
+	     signing up must not stop the music. -->
+	<audio bind:this={audioEl} src="/audio/01-birth.mp3" preload="metadata"
+		onplay={onPlay} onpause={onPause} onended={onEnded}></audio>
 </main>
+
+<!-- Track 1 of Ammoura.me. Playing it re-runs the flight on a loop. -->
+{#snippet player()}
+	<button class="play-btn" onclick={togglePlay} aria-pressed={playing}
+		aria-label={playing ? 'Pause BIRTH' : 'Play BIRTH by davis9001'}>
+		{#if playing}
+			<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+		{:else}
+			<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
+		{/if}
+		<span class="play-label">{playing ? 'Playing' : 'Play'}</span>
+		<span class="play-track">BIRTH &middot; davis9001</span>
+	</button>
+{/snippet}
 
 <!-- Where to find Ammoura. Two accounts, because two is what exists — an icon
      pointing at an account nobody is running is worse than no icon. The list
@@ -3087,6 +3095,11 @@
 	}
 	.play-btn[aria-pressed='true'] {
 		border-color: var(--ink);
+	}
+	/* On the confirmation it follows the Discord button, which brings no
+	   bottom margin of its own. */
+	.enter .play-btn {
+		margin-top: 2rem;
 	}
 	.play-label {
 		letter-spacing: 0.2em;

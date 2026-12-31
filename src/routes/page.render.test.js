@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { parse } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import Page from './+page.svelte';
 
@@ -40,6 +42,32 @@ describe('a refused signup', () => {
 	it('keeps the typed address in the field', () => {
 		const body = html({ success: false, error: 'Something broke. Try again.', email: 'a@person.dev' });
 		expect(body).toMatch(/<input[^>]*id="join-email"[^>]*value="a@person\.dev"/);
+	});
+});
+
+// Removing an <audio> element from the document pauses it, so the track only
+// survives the form turning into the confirmation if its element is not part of
+// either view.
+describe('the track after signing up', () => {
+	it('can still be paused from the confirmation', () => {
+		const body = html({ success: true, email: 'a@person.dev' });
+		expect(body).toContain('aria-label="Play BIRTH by davis9001"');
+		expect(body).toContain('src="/audio/01-birth.mp3"');
+	});
+
+	it('plays from an element that signing up does not remove', () => {
+		const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		/** @type {string[][]} the block types around each <audio> */
+		const found = [];
+		/** @param {any} node @param {string[]} blocks */
+		const walk = (node, blocks) => {
+			if (!node || typeof node !== 'object') return;
+			if (node.type === 'RegularElement' && node.name === 'audio') found.push(blocks);
+			const inside = /Block$/.test(node.type) ? [...blocks, node.type] : blocks;
+			for (const child of Object.values(node)) walk(child, inside);
+		};
+		walk(parse(source, { modern: true }).fragment, []);
+		expect(found).toEqual([[]]);
 	});
 });
 
