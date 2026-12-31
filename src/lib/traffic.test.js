@@ -239,6 +239,31 @@ describe('localDays', () => {
 		expect(days[1]).toEqual({ date: '2026-11-20', start: '2026-11-20T07:00:00.000Z', end: '2026-11-21T06:59:59.000Z' });
 	});
 
+	// Counting back in 24-hour steps lands on the wrong date near midnight once a
+	// clock change is in the window: one day went missing from the page.
+	it('gives consecutive dates ending today, at every hour around a clock change', () => {
+		// New York springs forward 8 March 2026 and falls back 1 November; Santiago
+		// changes at midnight itself, on 5 April and 6 September.
+		const windows = [
+			['America/New_York', '2026-03-07'],
+			['America/New_York', '2026-10-31'],
+			['America/Santiago', '2026-04-04'],
+			['America/Santiago', '2026-09-05']
+		];
+		const wrong = [];
+		for (const [zone, from] of windows) {
+			const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+			for (let hour = 0; hour < 6 * 24; hour++) {
+				const now = new Date(Date.parse(`${from}T00:30:00Z`) + hour * 3600000);
+				const dates = localDays(now, 4, zone).map((d) => d.date);
+				const last = Date.parse(`${today.format(now)}T00:00:00Z`);
+				const want = [3, 2, 1, 0].map((i) => new Date(last - i * 86400000).toISOString().slice(0, 10));
+				if (dates.join() !== want.join()) wrong.push(`${zone} ${now.toISOString()}: ${dates.join()}`);
+			}
+		}
+		expect(wrong.slice(0, 3)).toEqual([]);
+	});
+
 	it('handles a daylight saving change and an unknown zone', () => {
 		const ny = localDays(new Date('2026-11-02T12:00:00Z'), 2, 'America/New_York');
 		expect(ny[0]).toEqual({ date: '2026-11-01', start: '2026-11-01T04:00:00.000Z', end: '2026-11-02T04:59:59.000Z' }); // 25-hour day
