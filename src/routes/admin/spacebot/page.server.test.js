@@ -21,6 +21,14 @@ describe('admin spacebot', () => {
 		expect(await actions.save(ev(memoryKV(), { url: URL_OK, secret: 's' }, {}))).toMatchObject({ status: 401 });
 	});
 
+	it.each(['save', 'toggle', 'events', 'test', 'remove'])('%s tells a signed-out admin why', async (name) => {
+		const action = actions[/** @type {keyof typeof actions} */ (name)];
+		expect(await action(ev(memoryKV(), {}, {}))).toMatchObject({
+			status: 401,
+			data: { error: expect.stringContaining('sign-in has ended') }
+		});
+	});
+
 	it('load never returns the secret', async () => {
 		const kv = memoryKV();
 		await actions.save(ev(kv, { url: URL_OK, secret: 'sbw_supersecret9', enabled: 'on' }));

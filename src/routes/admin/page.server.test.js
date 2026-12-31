@@ -56,6 +56,15 @@ describe('admin archive actions', () => {
 		expect(kv.store.get('entry:1')).toBe('{}');
 	});
 
+	// The page shows `form.error`; without it the click looks ignored.
+	it.each(['archive', 'unarchive', 'delete'])('%s tells a signed-out admin why', async (name) => {
+		const action = actions[/** @type {keyof typeof actions} */ (name)];
+		const res = await action(
+			/** @type {any} */ ({ request: form({ kvKey: 'entry:1' }), locals: {}, platform: { env: { WAITLIST: memoryKV() } } })
+		);
+		expect(res).toMatchObject({ status: 401, data: { error: expect.stringContaining('sign-in has ended') } });
+	});
+
 	it('archive and unarchive an entry', async () => {
 		const kv = memoryKV();
 		kv.store.set('entry:1', JSON.stringify({ email: 'a@x.co' }));
