@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { mailtoHref } from '$lib/mailto.js';
+	import { deletePrompt } from '$lib/delete-prompt.js';
 
 	/** @type {{ data: import('./$types').PageData; form?: import('./$types').ActionData }} */
 	let { data, form } = $props();
@@ -34,14 +35,16 @@
 		expandedRows = next;
 	}
 
-	/** Ask before the permanent delete; cancelling sends nothing. */
-	function confirmDelete(email) {
-		return ({ cancel }) => {
-			if (!confirm(`Permanently delete everything stored for ${email ?? 'this entry'}? This cannot be undone.`)) cancel();
-			return async ({ update }) => {
-				await update();
-				expandedRows = new Set();
-			};
+	/**
+	 * Ask before the permanent delete; cancelling sends nothing. `use:enhance`
+	 * keeps the function it was first given, so take nothing from the row here:
+	 * read the posted key at submit time.
+	 */
+	function confirmDelete({ formData, cancel }) {
+		if (!confirm(deletePrompt(data.archivedEntries, formData.get('kvKey')))) cancel();
+		return async ({ update }) => {
+			await update();
+			expandedRows = new Set();
 		};
 	}
 
@@ -175,7 +178,8 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each displayEntries as entry, i}
+					<!-- Keyed, so a row's forms and buttons stay with their own entry. -->
+					{#each displayEntries as entry, i (entry._kvKey)}
 						<tr class="summary-row" class:expanded={expandedRows.has(i)} onclick={() => toggleRow(i)}>
 							<td class="num">{i + 1}</td>
 							{#if hasName}<td>{entry.name ?? '—'}</td>{/if}
@@ -193,7 +197,7 @@
 									</button>
 								</form>
 								{#if showArchived}
-									<form method="POST" action="?/delete" use:enhance={confirmDelete(entry.email)}>
+									<form method="POST" action="?/delete" use:enhance={confirmDelete}>
 										<input type="hidden" name="kvKey" value={entry._kvKey} />
 										<button type="submit" class="archive-btn" title="Delete permanently" aria-label="Delete permanently">❌</button>
 									</form>
