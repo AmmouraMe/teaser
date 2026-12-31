@@ -465,7 +465,9 @@
 	}
 	.two {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+		/* min(): a phone is narrower than 22rem once the page padding is off it,
+		   and a bare 22rem column would push the page sideways. */
+		grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 		gap: 1.5rem;
 	}
 	.rows {
