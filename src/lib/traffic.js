@@ -113,24 +113,37 @@ export function looksLikeBrowser(ua) {
 	return /^Mozilla\//.test(ua) && !BOT_UA.test(ua);
 }
 
+/** How long one analytics request may take, the reply body included. */
+export const ANALYTICS_TIMEOUT_MS = 10_000;
+
 /**
- * One GraphQL call. Throws with a readable message on a transport or API error.
+ * One GraphQL call. Throws with a readable message on a transport or API error,
+ * and gives up on a Cloudflare that never answers, which would otherwise leave
+ * /admin/traffic loading for good.
  * @param {typeof fetch} fetchImpl
  * @param {string} token
  * @param {string} query
  * @param {Record<string, unknown>} variables
  */
 async function gql(fetchImpl, token, query, variables) {
-	const res = await fetchImpl(GRAPHQL, {
-		method: 'POST',
-		headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-		body: JSON.stringify({ query, variables })
-	});
-	if (res.status === 401 || res.status === 403) {
-		throw new Error('Cloudflare refused the API token. Check that it has Analytics: Read on this zone.');
+	const signal = AbortSignal.timeout(ANALYTICS_TIMEOUT_MS);
+	let body;
+	try {
+		const res = await fetchImpl(GRAPHQL, {
+			method: 'POST',
+			headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+			body: JSON.stringify({ query, variables }),
+			signal
+		});
+		if (res.status === 401 || res.status === 403) {
+			throw new Error('Cloudflare refused the API token. Check that it has Analytics: Read on this zone.');
+		}
+		if (!res.ok) throw new Error(`Cloudflare analytics answered ${res.status}.`);
+		body = await res.json();
+	} catch (err) {
+		if (!signal.aborted) throw err;
+		throw new Error(`Cloudflare analytics did not answer in ${ANALYTICS_TIMEOUT_MS / 1000} seconds.`);
 	}
-	if (!res.ok) throw new Error(`Cloudflare analytics answered ${res.status}.`);
-	const body = await res.json();
 	if (body.errors?.length) throw new Error(String(body.errors[0]?.message ?? 'Cloudflare analytics error.'));
 	return body.data;
 }
