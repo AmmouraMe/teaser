@@ -110,6 +110,44 @@ describe('fetchTraffic', () => {
 		expect(t.totals.visitors30).toBe(40);
 	});
 
+	/** A request that only ends when its signal aborts, as a silent server's does. */
+	const silent = (/** @type {string} */ _url, /** @type {any} */ init) =>
+		new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+
+	/** Stand in for the real 10 s timer: each signal aborts on the next tick. */
+	function shortTimeouts() {
+		return vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+			const c = new AbortController();
+			setTimeout(() => c.abort(new DOMException('timed out', 'TimeoutError')), 0);
+			return c.signal;
+		});
+	}
+
+	it('gives up after ten seconds on a Cloudflare that never answers, and says so', async () => {
+		const spy = shortTimeouts();
+		try {
+			const t = await fetchTraffic({ token: 'tok', zoneId: 'zone', now: NOW, fetchImpl: /** @type {any} */ (silent) });
+			expect(spy).toHaveBeenCalledWith(10_000);
+			expect(t.error).toBe('Cloudflare analytics did not answer in 10 seconds.');
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it('keeps the main numbers when the later queries never answer', async () => {
+		const spy = shortTimeouts();
+		try {
+			const f = vi.fn().mockResolvedValueOnce(reply(daily)).mockImplementation(silent);
+			const t = await fetchTraffic({ token: 'tok', zoneId: 'zone', now: NOW, fetchImpl: /** @type {any} */ (f) });
+			expect(t.error).toBeUndefined();
+			expect(t.totals.visitors30).toBe(40);
+			expect(t.topPaths).toBeNull();
+			expect(t.human).toBeNull();
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
 	it('survives a network failure', async () => {
 		const f = vi.fn().mockRejectedValue(new Error('offline'));
 		const t = await fetchTraffic({ token: 'tok', zoneId: 'zone', now: NOW, fetchImpl: /** @type {any} */ (f) });
