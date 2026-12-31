@@ -43,6 +43,18 @@ describe('admin waitlist table', () => {
 		expect(new URL(href.replaceAll('&amp;', '&')).search).toBe('');
 	});
 
+	// The row opens on a click; without a button a keyboard cannot reach it.
+	it('gives every row a button that opens its details', () => {
+		const body = html([
+			{ ts, email: 'a@x.co' },
+			{ ts, email: 'b@x.co' }
+		]);
+		const buttons = body.match(/<button[^>]*aria-expanded="false"[^>]*>/g) ?? [];
+		expect(buttons).toHaveLength(2);
+		expect(buttons[0]).toContain('type="button"');
+		expect(buttons[0]).toContain('aria-label="Details for a@x.co"');
+	});
+
 	it('offers no permanent delete on the live list', () => {
 		expect(html([{ ts, email: 'a@x.co' }])).not.toContain('?/delete');
 	});
