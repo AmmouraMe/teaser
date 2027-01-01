@@ -237,14 +237,34 @@ export async function exchangeCode(provider, { code, redirectUri, env }) {
 		console.error(`${provider} token exchange failed:`, res.status, await res.text());
 		return null;
 	}
-	return res.json();
+	const body = await res.json();
+	// GitHub refuses with a 200 and `error` in the body. The one refusal that is
+	// about the visitor's address goes on to `fetchIdentity`, which reads it so.
+	if (body?.error && body.error !== UNVERIFIED) {
+		console.error(`${provider} token exchange failed:`, body.error);
+		return null;
+	}
+	return body;
+}
+
+/** GitHub's token error for an account whose primary email is not verified. */
+const UNVERIFIED = 'unverified_user_email';
+
+/**
+ * A failed request says nothing about the visitor's address, so it must not come
+ * back as the "no email" null: the callback turns a throw into "failed".
+ * @param {string} provider
+ * @param {Response} res
+ */
+function assertAnswered(provider, res) {
+	if (!res.ok) throw new Error(`${provider} identity request failed: ${res.status}`);
 }
 
 /**
  * Turn provider tokens into an identity with an email. Returns null when the
  * provider gave us no usable email — which is a real case (a GitHub account
  * with no verified address, an Apple private-relay refusal) and has to be
- * handled rather than assumed away.
+ * handled rather than assumed away. Throws when a request to the provider fails.
  *
  * @param {string} provider
  * @param {any} tokens
@@ -254,20 +274,19 @@ export async function fetchIdentity(provider, tokens) {
 	const access = tokens?.access_token;
 
 	if (provider === 'github') {
+		if (tokens?.error === UNVERIFIED) return null;
 		const headers = { Authorization: `Bearer ${access}`, 'User-Agent': 'ammoura-teaser' };
 		const userRes = await providerFetch('https://api.github.com/user', { headers });
-		if (!userRes.ok) return null;
+		assertAnswered(provider, userRes);
 		const user = await userRes.json();
 
 		// A GitHub profile email is often null or unverified; the emails
 		// endpoint is the only reliable source.
-		let email = null;
 		const emailRes = await providerFetch('https://api.github.com/user/emails', { headers });
-		if (emailRes.ok) {
-			const emails = await emailRes.json();
-			const primary = emails.find((/** @type {any} */ e) => e.primary && e.verified);
-			email = primary?.email ?? emails.find((/** @type {any} */ e) => e.verified)?.email ?? null;
-		}
+		assertAnswered(provider, emailRes);
+		const emails = await emailRes.json();
+		const primary = emails.find((/** @type {any} */ e) => e.primary && e.verified);
+		const email = primary?.email ?? emails.find((/** @type {any} */ e) => e.verified)?.email ?? null;
 		if (!email) return null;
 		return { id: String(user.id), username: user.login, email, verified: true };
 	}
@@ -276,7 +295,7 @@ export async function fetchIdentity(provider, tokens) {
 		const res = await providerFetch('https://discord.com/api/users/@me', {
 			headers: { Authorization: `Bearer ${access}` }
 		});
-		if (!res.ok) return null;
+		assertAnswered(provider, res);
 		const user = await res.json();
 		if (!user.email) return null;
 		return {
@@ -291,7 +310,7 @@ export async function fetchIdentity(provider, tokens) {
 		const res = await providerFetch('https://openidconnect.googleapis.com/v1/userinfo', {
 			headers: { Authorization: `Bearer ${access}` }
 		});
-		if (!res.ok) return null;
+		assertAnswered(provider, res);
 		const user = await res.json();
 		if (!user.email) return null;
 		return {
@@ -306,7 +325,7 @@ export async function fetchIdentity(provider, tokens) {
 		const res = await providerFetch(
 			`https://graph.facebook.com/me?fields=id,name,email&access_token=${encodeURIComponent(access)}`
 		);
-		if (!res.ok) return null;
+		assertAnswered(provider, res);
 		const user = await res.json();
 		// Facebook omits email when the account has none confirmed, or when the
 		// user unticked the email permission on the consent screen.
