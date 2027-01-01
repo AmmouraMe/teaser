@@ -203,6 +203,47 @@ describe('a provider that never answers', () => {
 	});
 });
 
+// A provider fault is not "your account has no verified email": the callback says
+// "failed" for a throw or a null exchange, and "noemail" only for a null identity.
+describe('a provider that answers with an error', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	const exchange = () => exchangeCode('github', { code: 'c', redirectUri: 'r', env: {} });
+
+	it('is a failed exchange when GitHub refuses with a 200', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		stubFetch({ 'https://github.com': [200, { error: 'bad_verification_code' }] });
+		expect(await exchange()).toBeNull();
+	});
+
+	it('still reads as no email when GitHub says the address is unverified', async () => {
+		const calls = stubFetch({ 'https://github.com': [200, { error: 'unverified_user_email' }] });
+		const tokens = await exchange();
+		expect(await fetchIdentity('github', tokens)).toBeNull();
+		expect(calls.length).toBe(1);
+	});
+
+	it.each([
+		['github', 'https://api.github.com/user'],
+		['discord', 'https://discord.com/api/users/@me'],
+		['google', 'https://openidconnect.googleapis.com'],
+		['facebook', 'https://graph.facebook.com']
+	])('throws when the %s profile request fails', async (p, url) => {
+		for (const status of [401, 429, 503]) {
+			stubFetch({ [url]: [status, {}] });
+			await expect(fetchIdentity(p, { access_token: 't' })).rejects.toThrow(String(status));
+		}
+	});
+
+	it('throws when the GitHub email list fails', async () => {
+		stubFetch({
+			'https://api.github.com/user/emails': [503, {}],
+			'https://api.github.com/user': [200, { id: 7, login: 'octo' }]
+		});
+		await expect(fetchIdentity('github', { access_token: 't' })).rejects.toThrow('503');
+	});
+});
+
 describe('fetchIdentity', () => {
 	it('github: prefers the primary verified email', async () => {
 		stubFetch({
