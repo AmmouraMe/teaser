@@ -6,6 +6,7 @@ import {
 	validateHookUrl,
 	buildEvent,
 	sendToSpaceBot,
+	recordResult,
 	CONFIG_KEY
 } from '$lib/spacebot.js';
 import { SIGNED_OUT } from '$lib/auth.js';
@@ -76,7 +77,7 @@ export const actions = {
 			old,
 			buildEvent('test', { code: '20260101-test', country: 'XX', total: 0 })
 		);
-		await writeConfig(kv, { ...old, lastResult: { at: new Date().toISOString(), ...result } });
+		await recordResult(kv, old, result);
 		return { tested: true, ok: result.ok };
 	},
 

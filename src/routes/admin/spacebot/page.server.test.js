@@ -53,6 +53,17 @@ describe('admin spacebot', () => {
 		expect(c.url).toBe('https://bot.example.com/api/hooks/def');
 	});
 
+	it('a test send does not bring back a connection removed while it was out', async () => {
+		const kv = memoryKV();
+		await actions.save(ev(kv, { url: URL_OK, secret: 's', enabled: 'on' }));
+		vi.stubGlobal('fetch', vi.fn(async () => {
+			await actions.remove(ev(kv, {}));
+			return new Response(null, { status: 202 });
+		}));
+		expect(await actions.test(ev(kv, {}))).toMatchObject({ ok: true });
+		expect(kv.store.has(CONFIG_KEY)).toBe(false);
+	});
+
 	it('toggles, sets events, tests and removes', async () => {
 		const kv = memoryKV();
 		await actions.save(ev(kv, { url: URL_OK, secret: 's', enabled: 'on' }));
