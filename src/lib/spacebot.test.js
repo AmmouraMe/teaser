@@ -82,4 +82,31 @@ describe('notifySignup', () => {
 		}
 		expect(f).not.toHaveBeenCalled();
 	});
+
+	// The send can take 5 s, and the admin can change the connection in that time.
+	/** @param {(kv: any) => Promise<void>} change what the admin does while the send is out */
+	const changedDuringSend = async (change) => {
+		const kv = memoryKV();
+		await kv.put(CONFIG_KEY, JSON.stringify(conf));
+		await notifySignup(kv, {}, /** @type {any} */ (async () => {
+			await change(kv);
+			return new Response(null, { status: 500 });
+		}));
+		return JSON.parse(kv.store.get(CONFIG_KEY) ?? 'null');
+	};
+	it('does not bring back a connection removed during the send', async () => {
+		expect(await changedDuringSend((kv) => kv.delete(CONFIG_KEY))).toBe(null);
+	});
+	it('keeps a switch-off made during the send, and still records the result', async () => {
+		const after = await changedDuringSend((kv) => kv.put(CONFIG_KEY, JSON.stringify({ ...conf, enabled: false })));
+		expect(after).toMatchObject({ enabled: false, lastResult: { ok: false, status: 500 } });
+	});
+	it.each([{ url: 'https://bot.example.com/api/hooks/new' }, { secret: 'new' }])(
+		'keeps %o saved during the send, without the old result',
+		async (edit) => {
+			const saved = { ...conf, ...edit };
+			const after = await changedDuringSend((kv) => kv.put(CONFIG_KEY, JSON.stringify(saved)));
+			expect(after).toEqual(saved);
+		}
+	);
 });

@@ -103,6 +103,22 @@ export async function writeConfig(kv, config) {
 }
 
 /**
+ * Store how a send went. A send can take 5 s, so read the config again: writing
+ * back the copy from before it would undo what the admin did meanwhile, and could
+ * restore a connection (and its secret) that they removed. A result for a URL or
+ * secret that has been replaced is dropped.
+ *
+ * @param {any} kv
+ * @param {SpaceBotConfig} sent  the config the event went out with
+ * @param {{ ok: boolean, status: number, error?: string }} result
+ */
+export async function recordResult(kv, sent, result) {
+	const current = await readConfig(kv);
+	if (!current || current.url !== sent.url || current.secret !== sent.secret) return;
+	await writeConfig(kv, { ...current, lastResult: { at: new Date().toISOString(), ...result } });
+}
+
+/**
  * What a page may see: no secret, only whether one is set and its last 4 characters.
  * @param {SpaceBotConfig | null} c
  */
@@ -132,9 +148,7 @@ export async function notifySignup(kv, data, fetchImpl = fetch) {
 		const result = await sendToSpaceBot(c, buildEvent('signup', data), fetchImpl);
 		// KV allows 1,000 writes a day and the waitlist needs them: record the result only when
 		// it changes the picture (a failure, or the first success after a failure or a test).
-		if (!result.ok || !c.lastResult?.ok) {
-			await writeConfig(kv, { ...c, lastResult: { at: new Date().toISOString(), ...result } });
-		}
+		if (!result.ok || !c.lastResult?.ok) await recordResult(kv, c, result);
 	} catch {
 		/* a signup must never break on this */
 	}
